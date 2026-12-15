@@ -1,0 +1,83 @@
+/**
+ * 数据模型：对应 PRODUCT.md 第 4 节。
+ *
+ * 所有记录都有 id / createdAt / updatedAt，删除时只写 deletedAt（软删除）。
+ * 这些字段现在看起来多余，但以后接入云同步时，就靠它们判断"哪条更新"。
+ */
+
+export type ID = string
+
+export interface BaseRecord {
+  id: ID
+  createdAt: number // 毫秒时间戳
+  updatedAt: number
+  deletedAt?: number // 有值 = 已删除
+}
+
+/** 角色颜色的代号，具体色值见 colors.ts */
+export type RoleColor = 'violet' | 'yellow' | 'emerald' | 'orange' | 'sky' | 'rose' | 'slate'
+
+/** 角色：跨月份长期存在，最多 7 个（未归档） */
+export interface Role extends BaseRecord {
+  name: string
+  color: RoleColor
+  order: number
+  archived: boolean
+}
+
+/** 月份：每月一张图 */
+export interface Month extends BaseRecord {
+  yearMonth: string // "2026-12"
+  title: string
+}
+
+export type NodeStatus = 'open' | 'done' | 'migrated' | 'dropped'
+
+/**
+ * 节点：整个应用的核心。
+ * 大纲 / 四象限 / 本周 / 今天，看的都是这张表。
+ * （不叫 Node 是为了避免和浏览器自带的 DOM Node 重名）
+ */
+export interface MindNode extends BaseRecord {
+  monthId: ID
+  parentId: ID | null // null = 月份的一级分支，或收集箱里的条目
+  order: number
+  title: string
+  note?: string
+  roleId?: ID // 只有一级分支填写；子节点向上查找继承
+  isTask: boolean // false = 想法
+  urgent: boolean
+  important: boolean
+  status: NodeStatus
+  doneAt?: number
+  due?: string // "2026-12-20"
+  carriedFrom?: ID // 从上个月哪个节点迁移来
+  inInbox?: boolean
+}
+
+/** 周计划：只存节点 ID，不复制节点 */
+export interface WeekPlan extends BaseRecord {
+  weekStart: string // 周一的日期 "2026-12-14"
+  rockIds: ID[] // 大石头
+  otherIds: ID[]
+}
+
+/** 每日记录 */
+export interface Day extends BaseRecord {
+  date: string // "2026-12-15"
+  focusIds: ID[] // 今日聚焦，最多 3 个
+  journal?: unknown // TipTap 编辑器的文档 JSON
+  journalText?: string // 日记的纯文本版本，用于判断"写没写"、以后做搜索
+}
+
+/** 全局设置：整个数据库只有一条，id 固定为 "settings" */
+export interface Settings extends BaseRecord {
+  mission: string // 个人使命
+  onboarded: boolean // 是否完成了首次设置
+}
+
+/** 杂项键值（备份文件夹、上次备份时间等），不属于"内容"，不会被导出 */
+export interface MetaRecord {
+  key: string
+  value: unknown
+}

@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+/* 系统中文字体优先，保证中文显示清晰 */
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Segoe UI", sans-serif;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  @apply bg-white text-neutral-900 antialiased;
+}
+
+/* ---------- 日记编辑器 ---------- */
+.journal .ProseMirror {
+  outline: none;
+  min-height: 16rem;
+  font-size: 15px;
+  line-height: 1.8;
+}
+.journal .ProseMirror > * + * {
+  margin-top: 0.6em;
+}
+.journal .ProseMirror h2 {
+  font-size: 1.2em;
+  font-weight: 600;
+}
+.journal .ProseMirror h3 {
+  font-size: 1.05em;
+  font-weight: 600;
+}
+.journal .ProseMirror ul {
+  list-style: disc;
+  padding-left: 1.4em;
+}
+.journal .ProseMirror ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+}
+.journal .ProseMirror blockquote {
+  border-left: 3px solid #e5e5e5;
+  padding-left: 0.8em;
+  color: #737373;
+}
+.journal .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: #c4c4c4;
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+.journal .mention {
+  border-radius: 4px;
+  padding: 1px 4px;
+  background: #f5f5f5;
+  color: #404040;
+  font-weight: 500;
+}
