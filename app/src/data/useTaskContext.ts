@@ -57,11 +57,18 @@ export function mentionItemsFor(ctx: TaskContext, monthId: ID | undefined) {
   return ctx.nodes
     .filter((n) => n.monthId === monthId && n.isTask && !n.inInbox && (n.status === 'open' || n.status === 'done'))
     .sort((a, b) => Number(a.status === 'done') - Number(b.status === 'done'))
-    .map((n) => ({ id: n.id, label: n.title || '未命名任务', color: ctx.roleOf(n.id)?.color ?? 'slate', done: n.status === 'done' }))
+    .map((n) => ({
+      id: n.id,
+      label: n.title || '未命名任务',
+      color: ctx.roleOf(n.id)?.color ?? 'slate',
+      done: n.status === 'done',
+    }))
 }
 
 /** 按"象限 → 角色顺序"排序，最该先做的排在前面 */
 export function byPriority(ctx: TaskContext) {
   return (a: MindNode, b: MindNode) =>
-    quadrantOf(a) - quadrantOf(b) || (ctx.roleOf(a.id)?.order ?? 99) - (ctx.roleOf(b.id)?.order ?? 99) || a.order - b.order
+    quadrantOf(a) - quadrantOf(b) ||
+    (ctx.roleOf(a.id)?.order ?? 99) - (ctx.roleOf(b.id)?.order ?? 99) ||
+    a.order - b.order
 }

@@ -18,7 +18,9 @@ export async function createMonth(yearMonth: string): Promise<ID> {
     await db.months.add(month)
 
     const roles = (await db.roles.orderBy('order').toArray()).filter((r) => !r.deletedAt && !r.archived)
-    await db.nodes.bulkAdd(roles.map((r) => makeNode({ monthId: month.id, parentId: null, order: r.order, roleId: r.id })))
+    await db.nodes.bulkAdd(
+      roles.map((r) => makeNode({ monthId: month.id, parentId: null, order: r.order, roleId: r.id })),
+    )
     return month.id
   })
 }

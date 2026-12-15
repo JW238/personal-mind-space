@@ -13,7 +13,14 @@ export const INBOX = 'inbox'
 export async function capture(title: string): Promise<ID> {
   const trimmed = title.trim()
   if (!trimmed) throw new OpError('内容不能为空')
-  const node = makeNode({ monthId: INBOX, parentId: null, order: Date.now(), title: trimmed, inInbox: true, isTask: true })
+  const node = makeNode({
+    monthId: INBOX,
+    parentId: null,
+    order: Date.now(),
+    title: trimmed,
+    inInbox: true,
+    isTask: true,
+  })
   await db.nodes.add(node)
   return node.id
 }

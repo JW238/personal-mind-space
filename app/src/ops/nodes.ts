@@ -142,21 +142,21 @@ export async function moveAmongSiblings(id: ID, direction: -1 | 1) {
 export async function toggleTask(id: ID) {
   const n = await getNode(id)
   guardRoleBranch(n)
-  await db.nodes.update(id, touch({ isTask: !n.isTask }))
+  await db.nodes.update(id, touch({ isTask: !n.isTask, habitPerWeek: undefined }))
 }
 
 /** 按 U：切换紧急。如果它还是想法，会自动变成任务 */
 export async function toggleUrgent(id: ID) {
   const n = await getNode(id)
   guardRoleBranch(n)
-  await db.nodes.update(id, touch({ urgent: !n.urgent, isTask: true }))
+  await db.nodes.update(id, touch({ urgent: !n.urgent, isTask: true, habitPerWeek: undefined }))
 }
 
 /** 按 I：切换重要。如果它还是想法，会自动变成任务 */
 export async function toggleImportant(id: ID) {
   const n = await getNode(id)
   guardRoleBranch(n)
-  await db.nodes.update(id, touch({ important: !n.important, isTask: true }))
+  await db.nodes.update(id, touch({ important: !n.important, isTask: true, habitPerWeek: undefined }))
 }
 
 /** 按空格：切换完成。只有任务能完成，想法不能 */
@@ -188,5 +188,35 @@ export async function deleteNode(id: ID) {
 export async function setQuadrant(id: ID, urgent: boolean, important: boolean) {
   const n = await getNode(id)
   guardRoleBranch(n)
-  await db.nodes.update(id, touch({ urgent, important, isTask: true }))
+  await db.nodes.update(id, touch({ urgent, important, isTask: true, habitPerWeek: undefined }))
+}
+
+// ---------- 习惯 ----------
+
+export const DEFAULT_HABIT_PER_WEEK = 3
+
+/** 设为习惯 / 取消习惯（按 H）。习惯不是任务：不进四象限，用"每周几次"衡量 */
+export async function toggleHabit(id: ID) {
+  const n = await getNode(id)
+  guardRoleBranch(n)
+  if (n.habitPerWeek) await db.nodes.update(id, touch({ habitPerWeek: undefined }))
+  else
+    await db.nodes.update(
+      id,
+      touch({
+        habitPerWeek: DEFAULT_HABIT_PER_WEEK,
+        isTask: false,
+        urgent: false,
+        important: false,
+        due: undefined,
+        status: 'open',
+      }),
+    )
+}
+
+/** 调整每周目标次数（1–7） */
+export async function setHabitPerWeek(id: ID, perWeek: number) {
+  const n = await getNode(id)
+  if (!n.habitPerWeek) throw new OpError('这一行还不是习惯')
+  await db.nodes.update(id, touch({ habitPerWeek: Math.min(7, Math.max(1, perWeek)) }))
 }

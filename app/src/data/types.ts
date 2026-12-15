@@ -45,7 +45,8 @@ export interface MindNode extends BaseRecord {
   title: string
   note?: string
   roleId?: ID // 只有一级分支填写；子节点向上查找继承
-  isTask: boolean // false = 想法
+  isTask: boolean // false = 想法（或习惯）
+  habitPerWeek?: number // 有值 = 习惯：每周目标次数（1–7）。习惯不是任务，不进四象限
   urgent: boolean
   important: boolean
   status: NodeStatus
@@ -66,6 +67,7 @@ export interface WeekPlan extends BaseRecord {
 export interface Day extends BaseRecord {
   date: string // "2026-12-15"
   focusIds: ID[] // 今日聚焦，最多 3 个
+  habitIds?: ID[] // 这一天打了勾的习惯
   journal?: unknown // TipTap 编辑器的文档 JSON
   journalText?: string // 日记的纯文本版本，用于判断"写没写"、以后做搜索
 }

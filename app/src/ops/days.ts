@@ -29,3 +29,13 @@ export async function saveJournal(date: string, journal: unknown, journalText: s
     await db.days.update(day.id, touch({ journal, journalText }))
   })
 }
+
+/** 某天给某个习惯打勾 / 取消 */
+export async function toggleHabitDay(date: string, habitId: ID) {
+  await db.transaction('rw', db.days, async () => {
+    const day = await getOrCreateDay(date)
+    const ids = day.habitIds ?? []
+    const next = ids.includes(habitId) ? ids.filter((x) => x !== habitId) : [...ids, habitId]
+    await db.days.update(day.id, touch({ habitIds: next }))
+  })
+}

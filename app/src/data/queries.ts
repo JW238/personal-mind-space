@@ -51,7 +51,10 @@ export function useDaysBetween(start: string, end: string) {
 
 /** 某一周的周计划。加载中返回 undefined，不存在返回 null */
 export function useWeekPlan(weekStart: string) {
-  return useLiveQuery(async () => (await db.weekPlans.where('weekStart').equals(weekStart).first()) ?? null, [weekStart])
+  return useLiveQuery(
+    async () => (await db.weekPlans.where('weekStart').equals(weekStart).first()) ?? null,
+    [weekStart],
+  )
 }
 
 export function useAllWeekPlans() {

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useHabitStats } from '../data/useHabitStats'
 import { CompletedStrip } from '../components/QuadrantBoard'
 import { TaskItem } from '../components/TaskItem'
 import { ROLE_COLORS } from '../data/colors'
@@ -22,7 +23,10 @@ export function ReviewBanner() {
         {need.early ? '月底了。' : '新的月份开始了。'}
         {formatYearMonth(need.from)}还有 {need.openCount} 件未完成的任务，做个月末回顾吧。
       </span>
-      <a href={`#/review?from=${need.from}&to=${need.to}`} className="rounded-lg bg-sky-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-700">
+      <a
+        href={`#/review?from=${need.from}&to=${need.to}`}
+        className="rounded-lg bg-sky-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-700"
+      >
         开始回顾
       </a>
     </div>
@@ -43,6 +47,7 @@ export function ReviewPage() {
   const months = useAllMonths()
   const [decisions, setDecisions] = useState(new Map<ID, ReviewAction>())
   const [busy, setBusy] = useState(false)
+  const habitStats = useHabitStats()
 
   const month = months?.find((m) => m.yearMonth === from)
   const monthNodes = useMemo(
@@ -50,15 +55,22 @@ export function ReviewPage() {
     [ctx, month],
   )
 
-  if (!ctx || !months) return null
+  if (!ctx || !months || !habitStats) return null
   if (!month) return <p className="p-10 text-sm text-neutral-500">{formatYearMonth(from)}没有记录。</p>
 
   const open = monthNodes.filter((n) => n.isTask && n.status === 'open').sort(byPriority(ctx))
   const done = monthNodes.filter((n) => n.isTask && n.status === 'done')
   const q2Share = done.length ? Math.round((done.filter((n) => quadrantOf(n) === 2).length / done.length) * 100) : 0
-  const activeRoles = [...ctx.roleMap.values()].filter((r) => !r.deletedAt && !r.archived).sort((a, b) => a.order - b.order)
-  const idleRoles = activeRoles.filter((r) => !done.some((n) => ctx.roleOf(n.id)?.id === r.id))
-  const undecided = open.filter((n) => !decisions.has(n.id))
+  const activeRoles = [...ctx.roleMap.values()]
+    .filter((r) => !r.deletedAt && !r.archived)
+    .sort((a, b) => a.order - b.order)
+  const habits = monthNodes.filter((n) => n.habitPerWeek && n.status === 'open')
+  const idleRoles = activeRoles.filter(
+    (r) =>
+      !done.some((n) => ctx.roleOf(n.id)?.id === r.id) &&
+      !habits.some((h) => ctx.roleOf(h.id)?.id === r.id && (habitStats.get(h.id)?.month ?? 0) > 0),
+  )
+  const undecided = [...open, ...habits].filter((n) => !decisions.has(n.id))
 
   /** 这件事已经被带过几个月了（沿 carriedFrom 往回数） */
   const monthsCarried = (n: MindNode) => {
@@ -157,6 +169,49 @@ export function ReviewPage() {
         </p>
       </section>
 
+      {habits.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-3 text-sm font-medium">习惯（{habits.length}）</h2>
+          <div className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 px-4">
+            {habits.map((h) => {
+              const stat = habitStats.get(h.id)
+              const color = ROLE_COLORS[ctx.roleOf(h.id)?.color ?? 'slate']
+              const rate = stat && stat.monthTarget ? Math.round((stat.month / stat.monthTarget) * 100) : 0
+              return (
+                <div key={h.id} className="flex items-center gap-3 py-2">
+                  <span className="text-sm font-bold" style={{ color: color.dot }}>
+                    ↻
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm">{h.title || '（未命名习惯）'}</span>
+                  <span className={`text-xs tabular-nums ${rate >= 80 ? 'text-emerald-600' : 'text-neutral-500'}`}>
+                    完成 {stat?.month ?? 0} / {stat?.monthTarget ?? 0} 次（{rate}%）
+                  </span>
+                  <div className="flex shrink-0 rounded-lg bg-neutral-100 p-0.5 text-xs">
+                    {(
+                      [
+                        ['carry', '下月继续'],
+                        ['drop', '放下'],
+                      ] as const
+                    ).map(([action, label]) => (
+                      <button
+                        key={action}
+                        onClick={() => decide(h.id, action)}
+                        className={`rounded-md px-2.5 py-1 ${decisions.get(h.id) === action ? 'bg-white font-medium shadow-sm' : 'text-neutral-500 hover:text-neutral-800'}`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <p className="mt-2 text-xs text-neutral-400">
+            习惯是长期的事，一般选"下月继续"。完成率一直很低的话，可以在下个月把每周次数调低一点。
+          </p>
+        </section>
+      )}
+
       <div className="mt-8 flex items-center gap-4">
         <button
           onClick={finish}
@@ -165,7 +220,7 @@ export function ReviewPage() {
         >
           完成回顾，进入{formatYearMonth(to)}
         </button>
-        {undecided.length > 0 && <span className="text-xs text-neutral-400">还有 {undecided.length} 件没有处理</span>}
+        {undecided.length > 0 && <span className="text-xs text-neutral-400">还有 {undecided.length} 项没有处理</span>}
       </div>
     </div>
   )

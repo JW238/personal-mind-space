@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { HabitList } from '../components/HabitList'
+import { useHabitStats } from '../data/useHabitStats'
 import { BackupReminder } from '../components/BackupReminder'
 import { TaskItem } from '../components/TaskItem'
 import { ROLE_COLORS } from '../data/colors'
@@ -29,8 +31,19 @@ export function WeekPage() {
   const months = useAllMonths()
   const roles = useActiveRoles()
   const settings = useSettings()
+  const habitStats = useHabitStats()
 
-  if (!ctx || week === undefined || prevWeek === undefined || !allWeeks || !months || !roles || !settings) return null
+  if (
+    !ctx ||
+    week === undefined ||
+    prevWeek === undefined ||
+    !allWeeks ||
+    !months ||
+    !roles ||
+    !settings ||
+    !habitStats
+  )
+    return null
 
   const usable = (n: MindNode | undefined): n is MindNode => !!n && !n.deletedAt && n.isTask
   const toEntries = (ids: ID[], rock: boolean): Entry[] =>
@@ -47,6 +60,9 @@ export function WeekPage() {
   const candidates = ctx.nodes
     .filter((n) => monthIds.has(n.monthId) && n.isTask && n.status === 'open' && !n.inInbox && !inWeek.has(n.id))
     .sort(byPriority(ctx))
+
+  const habits = ctx.nodes.filter((n) => monthIds.has(n.monthId) && n.habitPerWeek && n.status === 'open')
+  const weekDates = Array.from({ length: 7 }, (_, i) => addDays(ws, i))
 
   // 上周未完成：上周计划里还没完成、也没放进本周的任务
   const carryover = prevWeek
@@ -72,15 +88,26 @@ export function WeekPage() {
   return (
     <div className="mx-auto max-w-6xl px-8 py-8">
       <header className="mb-6 flex items-center gap-2">
-        <button onClick={() => setWs(addDays(ws, -7))} className="rounded px-2 py-1 text-neutral-400 hover:bg-neutral-100" title="上一周">
+        <button
+          onClick={() => setWs(addDays(ws, -7))}
+          className="rounded px-2 py-1 text-neutral-400 hover:bg-neutral-100"
+          title="上一周"
+        >
           ‹
         </button>
         <h1 className="text-xl font-semibold">{formatWeekRange(ws)}</h1>
-        <button onClick={() => setWs(addDays(ws, 7))} className="rounded px-2 py-1 text-neutral-400 hover:bg-neutral-100" title="下一周">
+        <button
+          onClick={() => setWs(addDays(ws, 7))}
+          className="rounded px-2 py-1 text-neutral-400 hover:bg-neutral-100"
+          title="下一周"
+        >
           ›
         </button>
         {ws !== thisWeek && (
-          <button onClick={() => setWs(thisWeek)} className="ml-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs text-neutral-600 hover:bg-neutral-200">
+          <button
+            onClick={() => setWs(thisWeek)}
+            className="ml-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs text-neutral-600 hover:bg-neutral-200"
+          >
             回到本周
           </button>
         )}
@@ -100,8 +127,21 @@ export function WeekPage() {
         </blockquote>
       ) : (
         <p className="mb-8 text-xs text-neutral-400">
-          💡 可以在<a href="#/settings" className="mx-1 underline">设置</a>里写下个人使命，每周计划前先看一眼。
+          💡 可以在
+          <a href="#/settings" className="mx-1 underline">
+            设置
+          </a>
+          里写下个人使命，每周计划前先看一眼。
         </p>
+      )}
+
+      {habits.length > 0 && (
+        <section className="mb-8">
+          <h2 className="mb-2 text-sm font-medium">
+            本周习惯 <span className="font-normal text-neutral-400">· 漏记的可以在这里补上</span>
+          </h2>
+          <HabitList habits={habits} dates={weekDates} stats={habitStats} roleOf={ctx.roleOf} />
+        </section>
       )}
 
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-8">
@@ -124,7 +164,11 @@ export function WeekPage() {
           <h2 className="mb-2 text-sm font-medium">待选任务</h2>
           {monthIds.size === 0 ? (
             <p className="text-sm text-neutral-500">
-              这周所在的月份还没有计划，先去<a href="#/month" className="mx-1 underline">本月</a>拆解任务。
+              这周所在的月份还没有计划，先去
+              <a href="#/month" className="mx-1 underline">
+                本月
+              </a>
+              拆解任务。
             </p>
           ) : candidates.filter((n) => !carryIds.has(n.id)).length === 0 ? (
             <p className="text-sm text-neutral-400">没有更多未完成的任务了。</p>
@@ -152,7 +196,10 @@ export function WeekPage() {
               return (
                 <div key={role.id} className="rounded-xl border border-neutral-200 px-4 py-3">
                   <div className="mb-1 flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: ROLE_COLORS[role.color].dot }} />
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: ROLE_COLORS[role.color].dot }}
+                    />
                     <span className="text-sm font-medium">{role.name}</span>
                     {rocks.length === 0 && <span className="ml-auto text-xs text-amber-700">⚠️ 本周还没有大石头</span>}
                   </div>
@@ -174,7 +221,9 @@ export function WeekPage() {
                       </button>
                     </TaskItem>
                   ))}
-                  {mine.length === 0 && <p className="py-1 text-xs text-neutral-300">作为{role.name}，这周最重要的事是什么？</p>}
+                  {mine.length === 0 && (
+                    <p className="py-1 text-xs text-neutral-300">作为{role.name}，这周最重要的事是什么？</p>
+                  )}
                 </div>
               )
             })}

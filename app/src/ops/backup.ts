@@ -35,9 +35,13 @@ async function setMeta(key: string, value: unknown) {
 
 export async function buildBackup(): Promise<BackupFile> {
   const data = {} as Record<ContentTable, unknown[]>
-  await db.transaction('r', CONTENT_TABLES.map((t) => db.table(t)), async () => {
-    for (const t of CONTENT_TABLES) data[t] = await db.table(t).toArray()
-  })
+  await db.transaction(
+    'r',
+    CONTENT_TABLES.map((t) => db.table(t)),
+    async () => {
+      for (const t of CONTENT_TABLES) data[t] = await db.table(t).toArray()
+    },
+  )
   return { app: 'personal-mind-space', version: 1, exportedAt: new Date().toISOString(), data }
 }
 
@@ -65,12 +69,16 @@ export async function importBackup(file: File) {
   for (const t of CONTENT_TABLES) {
     if (!Array.isArray(parsed.data[t])) throw new OpError(`备份文件缺少 ${t} 数据`)
   }
-  await db.transaction('rw', CONTENT_TABLES.map((t) => db.table(t)), async () => {
-    for (const t of CONTENT_TABLES) {
-      await db.table(t).clear()
-      await db.table(t).bulkPut(parsed.data[t])
-    }
-  })
+  await db.transaction(
+    'rw',
+    CONTENT_TABLES.map((t) => db.table(t)),
+    async () => {
+      for (const t of CONTENT_TABLES) {
+        await db.table(t).clear()
+        await db.table(t).bulkPut(parsed.data[t])
+      }
+    },
+  )
 }
 
 // ---------- 自动备份到文件夹（Chrome / Edge） ----------
@@ -131,7 +139,8 @@ export async function writeBackupToFolder(): Promise<boolean> {
 
   const names: string[] = []
   for await (const entry of dir.values()) {
-    if (entry.kind === 'file' && entry.name.startsWith(FILE_PREFIX) && entry.name.endsWith('.json')) names.push(entry.name)
+    if (entry.kind === 'file' && entry.name.startsWith(FILE_PREFIX) && entry.name.endsWith('.json'))
+      names.push(entry.name)
   }
   names.sort()
   for (const old of names.slice(0, Math.max(0, names.length - KEEP_FILES))) await dir.removeEntry(old)

@@ -60,7 +60,13 @@ export async function finishReview(sourceMonthId: ID, targetYearMonth: string, d
 
       // 中间的结构节点（比如"论文"）：作为想法复制过去，保持层级
       const parentId = await ensureCopy(old.parentId!)
-      const node = makeNode({ monthId: targetMonthId, parentId, order: orderUnder(parentId), title: old.title, note: old.note })
+      const node = makeNode({
+        monthId: targetMonthId,
+        parentId,
+        order: orderUnder(parentId),
+        title: old.title,
+        note: old.note,
+      })
       await db.nodes.add(node)
       copies.set(oldId, node.id)
       return node.id
@@ -78,7 +84,7 @@ export async function finishReview(sourceMonthId: ID, targetYearMonth: string, d
         continue
       }
       let { urgent, important } = node
-      if (action === 'downgrade') {
+      if (action === 'downgrade' && !node.habitPerWeek) {
         // 降级：紧急的先去掉"紧急"（① → ②），不紧急的去掉"重要"（② → ④）
         if (urgent) urgent = false
         else important = false
@@ -90,7 +96,8 @@ export async function finishReview(sourceMonthId: ID, targetYearMonth: string, d
         order: orderUnder(parentId),
         title: node.title,
         note: node.note,
-        isTask: true,
+        isTask: !node.habitPerWeek,
+        habitPerWeek: node.habitPerWeek,
         urgent,
         important,
         due: node.due,

@@ -21,7 +21,9 @@ export function useReviewNeed(): ReviewNeed | null | undefined {
   const openByMonth = useLiveQuery(async () => {
     const open = await db.nodes.where('status').equals('open').toArray()
     const counts = new Map<ID, number>()
-    for (const n of open) if (n.isTask && !n.deletedAt && !n.inInbox) counts.set(n.monthId, (counts.get(n.monthId) ?? 0) + 1)
+    for (const n of open)
+      if ((n.isTask || n.habitPerWeek) && !n.deletedAt && !n.inInbox)
+        counts.set(n.monthId, (counts.get(n.monthId) ?? 0) + 1)
     return counts
   })
   if (!months || !openByMonth) return undefined
@@ -37,4 +39,3 @@ export function useReviewNeed(): ReviewNeed | null | undefined {
   }
   return null
 }
-
