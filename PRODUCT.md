@@ -133,6 +133,6 @@ Kanban（四象限替代）· Timeline/Gantt（日历 + 周计划替代）· 自
 
 完成 M3 之后就可以开始真实使用，边用边开发后续部分。
 
-**状态（2026-12-15）**：M0–M7 已完成。已部署到 https://jw238.github.io/personal-mind-space/ 。尚未做：撤销。
+**状态（2026-12-15）**：M0–M7 已完成。已部署到 https://jw238.github.io/personal-mind-space/ 。之后新增：习惯（每周 N 次、每天打勾）、进度条。尚未做：撤销。
 
 **开发方式**：主要由 Claude 编写，关键地方解释原因，代码以可读性优先。
