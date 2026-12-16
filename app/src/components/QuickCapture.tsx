@@ -26,7 +26,10 @@ export function QuickCapture() {
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/20 pt-[20vh]" onMouseDown={() => setOpen(false)}>
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/20 pt-[20vh]"
+      onMouseDown={() => setOpen(false)}
+    >
       <div className="w-full max-w-md rounded-xl bg-white p-4 shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>
         <div className="mb-2 text-xs text-neutral-400">记到收集箱</div>
         <input

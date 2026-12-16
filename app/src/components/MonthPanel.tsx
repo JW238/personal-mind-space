@@ -1,80 +1,44 @@
-import { useMemo, useState } from 'react'
-import { Outline } from '../components/Outline'
-import { CompletedStrip, QuadrantBoard } from '../components/QuadrantBoard'
+import { useMemo } from 'react'
+import { Outline } from './Outline'
 import { ROLE_COLORS } from '../data/colors'
-import { currentYearMonth, formatYearMonth, shiftYearMonth } from '../data/dates'
+import { currentYearMonth, formatYearMonth } from '../data/dates'
 import { buildTree, computeProgress, visibleRows } from '../data/derive'
 import { useActiveRoles, useMonth, useMonthNodes, useRoleMap } from '../data/queries'
 import type { Month } from '../data/types'
 import { addRoleBranch, createMonth } from '../ops/months'
-import { ReviewBanner } from './ReviewPage'
 import { useLocalStorage } from '../useLocalStorage'
 import { useHabitStats } from '../data/useHabitStats'
 
-/** 🧠 本月：按角色拆解头绪和任务（v1 用大纲，v2 加思维导图画布） */
-export function MonthPage() {
-  const [ym, setYm] = useState(currentYearMonth)
+/**
+ * 本月大纲（左侧抽屉里）：按角色拆解这个月的目标。
+ * 在这里把事情设为任务或习惯，任务再到时间线左栏拖进某一天。
+ */
+export function MonthPanel({ ym }: { ym: string }) {
   const month = useMonth(ym)
   const thisMonth = currentYearMonth()
-
-  return (
-    <div className="mx-auto max-w-6xl px-8 py-8">
-      <header className="mb-6 flex items-center gap-2">
+  if (month === undefined) return null
+  if (month === null)
+    return ym < thisMonth ? (
+      <p className="text-sm text-neutral-400">这个月没有记录。</p>
+    ) : (
+      <div className="rounded-xl border border-dashed border-neutral-300 p-8 text-center">
+        <p className="text-sm text-neutral-600">还没有{formatYearMonth(ym)}的计划。</p>
+        <p className="mt-1 text-xs text-neutral-400">会为每个角色建好一级分支，你只需要往下拆解。</p>
         <button
-          onClick={() => setYm(shiftYearMonth(ym, -1))}
-          className="rounded px-2 py-1 text-neutral-400 hover:bg-neutral-100"
-          title="上个月"
+          onClick={() => createMonth(ym)}
+          className="mt-5 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700"
         >
-          ‹
+          创建{formatYearMonth(ym)}计划
         </button>
-        <h1 className="text-xl font-semibold">{formatYearMonth(ym)}</h1>
-        <button
-          onClick={() => setYm(shiftYearMonth(ym, 1))}
-          className="rounded px-2 py-1 text-neutral-400 hover:bg-neutral-100"
-          title="下个月"
-        >
-          ›
-        </button>
-        {ym !== thisMonth && (
-          <button
-            onClick={() => setYm(thisMonth)}
-            className="ml-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs text-neutral-600 hover:bg-neutral-200"
-          >
-            回到本月
-          </button>
-        )}
-      </header>
-
-      {ym === thisMonth && <ReviewBanner />}
-      {month === undefined ? null : month === null ? (
-        ym < thisMonth ? (
-          <p className="text-sm text-neutral-400">这个月没有记录。</p>
-        ) : (
-          <div className="rounded-xl border border-dashed border-neutral-300 p-10 text-center">
-            <p className="text-sm text-neutral-600">还没有{formatYearMonth(ym)}的计划。</p>
-            <p className="mt-1 text-xs text-neutral-400">会为每个角色建好一级分支，你只需要往下拆解。</p>
-            <button
-              onClick={() => createMonth(ym)}
-              className="mt-5 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700"
-            >
-              创建{formatYearMonth(ym)}计划
-            </button>
-          </div>
-        )
-      ) : (
-        <MonthOutline key={month.id} month={month} />
-      )}
-    </div>
-  )
+      </div>
+    )
+  return <MonthOutline key={month.id} month={month} />
 }
-
-type MonthView = 'outline' | 'split' | 'quadrant'
 
 function MonthOutline({ month }: { month: Month }) {
   const allNodes = useMonthNodes(month.id)
   // 收集箱里的条目也挂在月份上，但还没分类，不在大纲里显示
   const nodes = useMemo(() => allNodes?.filter((n) => !n.inInbox), [allNodes])
-  const [view, setView] = useLocalStorage<MonthView>('pms.monthView', 'split')
   const roleMap = useRoleMap()
   const activeRoles = useActiveRoles()
   const [hideDone, setHideDone] = useLocalStorage('pms.hideDone', false)
@@ -128,11 +92,11 @@ function MonthOutline({ month }: { month: Month }) {
             </li>
             <li>写完按 Enter 接着写下一条；按 Tab 变成上一条的子项</li>
             <li>
-              把鼠标放到一行上：一次性要做完的事点 <b>设为任务</b>，再点 <b>重要</b> / <b>紧急</b>
-              ，它会出现在右边的四象限里
+              把鼠标放到一行上：一次性要做完的事点 <b>设为任务</b>（可以再点 <b>重要</b> / <b>紧急</b>），
+              它会出现在时间线左栏，拖到某一天就排上了
             </li>
             <li>
-              每周重复几次的事（健身、给爸妈打电话）点 <b>设为习惯</b>，在"今天"页面每天打勾
+              每周重复几次的事（健身、给爸妈打电话）点 <b>设为习惯</b>，在时间线上每天打勾
             </li>
           </ol>
           <p className="mt-2 text-xs text-neutral-500">不是每条都要是任务：只是想法、方向的，保持原样就好。</p>
@@ -176,39 +140,9 @@ function MonthOutline({ month }: { month: Month }) {
     </div>
   )
 
-  const board = <QuadrantBoard tree={tree} nodes={nodes!} roleMap={roleMap} />
-
   return (
     <>
-      <div className="mb-6 inline-flex rounded-lg bg-neutral-100 p-0.5 text-xs">
-        {(
-          [
-            ['outline', '大纲'],
-            ['split', '分屏'],
-            ['quadrant', '四象限'],
-          ] as Array<[MonthView, string]>
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            onClick={() => setView(key)}
-            className={`rounded-md px-3 py-1 ${view === key ? 'bg-white font-medium shadow-sm' : 'text-neutral-500 hover:text-neutral-800'}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {view === 'outline' && <div className="max-w-3xl">{outline}</div>}
-      {view === 'quadrant' && board}
-      {view === 'split' && (
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-8">
-          {outline}
-          <div className="sticky top-4 self-start">{board}</div>
-        </div>
-      )}
-
-      <CompletedStrip tree={tree} nodes={nodes!} roleMap={roleMap} />
-
+      {outline}
       <ShortcutHelp />
     </>
   )
@@ -229,7 +163,7 @@ function ShortcutHelp() {
     ['⌥↑↓', '移动'],
   ]
   return (
-    <div className="mt-12 border-t border-neutral-100 pt-4">
+    <div className="mt-8 border-t border-neutral-100 pt-4">
       <p className="mb-2 text-xs text-neutral-400">快捷键（字母键在选中模式下使用：按 Esc 退出编辑）</p>
       <div className="flex flex-wrap gap-x-4 gap-y-1.5">
         {items.map(([k, label]) => (

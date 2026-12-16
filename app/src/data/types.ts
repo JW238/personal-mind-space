@@ -51,7 +51,8 @@ export interface MindNode extends BaseRecord {
   important: boolean
   status: NodeStatus
   doneAt?: number
-  due?: string // "2026-12-20"
+  start?: string // 排进时间线的开始日期；没有 = 还没排
+  due?: string // "2026-12-20"，排期后也是时间线上线段的结束日期
   carriedFrom?: ID // 从上个月哪个节点迁移来
   inInbox?: boolean
 }

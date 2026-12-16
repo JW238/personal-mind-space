@@ -21,9 +21,7 @@ export function SettingsPage() {
 
       <section>
         <h2 className="text-sm font-medium">个人使命（可选）</h2>
-        <p className="mt-1 mb-3 text-xs text-neutral-500">
-          会显示在"本周"页面顶部，提醒自己这些事是为了什么。
-        </p>
+        <p className="mt-1 mb-3 text-xs text-neutral-500">会显示在"本周"页面顶部，提醒自己这些事是为了什么。</p>
         <textarea
           defaultValue={settings.mission}
           onBlur={(e) => setMission(e.currentTarget.value)}

@@ -66,3 +66,20 @@ export function formatWeekRange(weekStart: string): string {
 export function yearMonthOf(date: string): string {
   return date.slice(0, 7)
 }
+
+/** 两个日期相差几天（b − a） */
+export function diffDays(a: string, b: string): number {
+  return Math.round((parseDate(b).getTime() - parseDate(a).getTime()) / 86400000)
+}
+
+/** 某个月的所有日期 */
+export function monthDates(ym: string): string[] {
+  const [y, m] = ym.split('-').map(Number)
+  const n = new Date(y, m, 0).getDate()
+  return Array.from({ length: n }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`)
+}
+
+/** 周一到周日的单字："一" … "日" */
+export function weekdayShort(date: string): string {
+  return '日一二三四五六'[parseDate(date).getDay()]
+}

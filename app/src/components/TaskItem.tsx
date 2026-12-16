@@ -35,23 +35,28 @@ export function TaskItem({
       {readOnly ? (
         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color.dot }} />
       ) : (
-      <button
-        title={done ? '标记为未完成' : '标记完成'}
-        onClick={(e) => {
-          e.stopPropagation()
-          toggleDone(node.id)
-        }}
-        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border-[1.5px] text-[10px] leading-none text-white"
-        style={{ borderColor: color.dot, backgroundColor: done ? color.dot : 'transparent' }}
-      >
-        {done && '✓'}
-      </button>
+        <button
+          title={done ? '标记为未完成' : '标记完成'}
+          onClick={(e) => {
+            e.stopPropagation()
+            toggleDone(node.id)
+          }}
+          className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border-[1.5px] text-[10px] leading-none text-white"
+          style={{ borderColor: color.dot, backgroundColor: done ? color.dot : 'transparent' }}
+        >
+          {done && '✓'}
+        </button>
       )}
-      <span className={`min-w-0 flex-1 truncate text-sm ${done ? 'text-neutral-400 line-through' : ''}`} title={node.title}>
+      <span
+        className={`min-w-0 flex-1 truncate text-sm ${done ? 'text-neutral-400 line-through' : ''}`}
+        title={node.title}
+      >
         {node.title || <span className="text-neutral-300">未命名任务</span>}
       </span>
       {node.due && (
-        <span className={`shrink-0 text-xs ${overdue ? 'text-rose-500' : 'text-neutral-400'}`}>{formatShortDate(node.due)}</span>
+        <span className={`shrink-0 text-xs ${overdue ? 'text-rose-500' : 'text-neutral-400'}`}>
+          {formatShortDate(node.due)}
+        </span>
       )}
       {showBadge && <QuadrantBadge q={quadrantOf(node)} faded={done} />}
       {children}

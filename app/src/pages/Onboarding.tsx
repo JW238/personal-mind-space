@@ -8,8 +8,7 @@ export function Onboarding() {
       <div className="w-full max-w-md">
         <h1 className="text-2xl font-semibold">欢迎 👋</h1>
         <p className="mt-2 text-sm leading-relaxed text-neutral-600">
-          先确定你生活中的几个<strong>角色</strong>。每周计划时，你会问自己：
-          "作为这个角色，这周最重要的事是什么？"
+          先确定你生活中的几个<strong>角色</strong>。每周计划时，你会问自己： "作为这个角色，这周最重要的事是什么？"
         </p>
         <p className="mt-1 text-sm text-neutral-500">
           下面是推荐的起点，可以改名、换颜色、删减。之后也能在"设置"里修改。

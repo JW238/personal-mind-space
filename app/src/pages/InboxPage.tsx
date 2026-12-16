@@ -18,7 +18,8 @@ export function InboxPage() {
     <div className="mx-auto max-w-2xl px-8 py-10">
       <h1 className="text-xl font-semibold">收集箱</h1>
       <p className="mt-1 text-sm text-neutral-500">
-        突然想到的事先记在这里，不用马上分类。在任何页面按 <kbd className="rounded border border-neutral-200 bg-neutral-50 px-1 text-xs">⌥ N</kbd> 也能快速记录。
+        突然想到的事先记在这里，不用马上分类。在任何页面按{' '}
+        <kbd className="rounded border border-neutral-200 bg-neutral-50 px-1 text-xs">⌥ N</kbd> 也能快速记录。
       </p>
 
       <input
@@ -57,13 +58,19 @@ export function InboxPage() {
                 </button>
               ))}
             </div>
-            <button onClick={() => deleteInboxItem(item.id)} title="删除" className="text-neutral-300 hover:text-neutral-600">
+            <button
+              onClick={() => deleteInboxItem(item.id)}
+              title="删除"
+              className="text-neutral-300 hover:text-neutral-600"
+            >
               ×
             </button>
           </div>
         ))}
       </div>
-      {items.length > 0 && <p className="mt-3 text-xs text-neutral-400">放入后会成为该角色下的一个任务，可以去"本月"标记紧急 / 重要。</p>}
+      {items.length > 0 && (
+        <p className="mt-3 text-xs text-neutral-400">放入后会成为该角色下的一个任务，可以去"本月"标记紧急 / 重要。</p>
+      )}
     </div>
   )
 }

@@ -206,6 +206,7 @@ export async function toggleHabit(id: ID) {
       touch({
         habitPerWeek: DEFAULT_HABIT_PER_WEEK,
         isTask: false,
+        start: undefined,
         urgent: false,
         important: false,
         due: undefined,

@@ -56,7 +56,11 @@ export function QuadrantBoard({ tree, nodes, roleMap }: { tree: Tree; nodes: Min
                 if (id) setQuadrant(id, QUADRANT_FLAGS[q].urgent, QUADRANT_FLAGS[q].important)
               }}
               className={`min-h-40 rounded-xl border p-3 transition-colors ${
-                dragOver === q ? 'border-neutral-400 bg-neutral-100' : q === 2 ? 'border-neutral-300 bg-neutral-50/60' : 'border-neutral-200'
+                dragOver === q
+                  ? 'border-neutral-400 bg-neutral-100'
+                  : q === 2
+                    ? 'border-neutral-300 bg-neutral-50/60'
+                    : 'border-neutral-200'
               }`}
             >
               <div className="mb-2 flex items-baseline justify-between">
@@ -87,11 +91,21 @@ export function QuadrantBoard({ tree, nodes, roleMap }: { tree: Tree; nodes: Min
 }
 
 /** 左侧"重要 / 不重要"的竖排标签只在每行第一格显示 */
-function QuadrantCellWithLabel({ showLabel, label, children }: { showLabel: boolean; label: string; children: React.ReactNode }) {
+function QuadrantCellWithLabel({
+  showLabel,
+  label,
+  children,
+}: {
+  showLabel: boolean
+  label: string
+  children: React.ReactNode
+}) {
   return (
     <>
       {showLabel && (
-        <span className="flex w-4 items-center justify-center text-xs text-neutral-400 [writing-mode:vertical-rl]">{label}</span>
+        <span className="flex w-4 items-center justify-center text-xs text-neutral-400 [writing-mode:vertical-rl]">
+          {label}
+        </span>
       )}
       {children}
     </>

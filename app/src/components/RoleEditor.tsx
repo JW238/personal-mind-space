@@ -29,13 +29,7 @@ export function RoleEditor() {
   return (
     <div className="space-y-2">
       {roles.map((role, i) => (
-        <RoleRow
-          key={role.id}
-          role={role}
-          isFirst={i === 0}
-          isLast={i === roles.length - 1}
-          run={run}
-        />
+        <RoleRow key={role.id} role={role} isFirst={i === 0} isLast={i === roles.length - 1} run={run} />
       ))}
 
       <div className="flex items-center justify-between pt-1">

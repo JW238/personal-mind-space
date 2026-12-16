@@ -37,7 +37,8 @@ export function DataSettings() {
         ) : (
           <>
             <p className="mt-1 text-xs leading-relaxed text-neutral-500">
-              每天自动保存一份 JSON，保留最近 30 份。💡 把文件夹选在 iCloud Drive / OneDrive / Dropbox 里，就有了免费的云端备份。
+              每天自动保存一份 JSON，保留最近 30 份。💡 把文件夹选在 iCloud Drive / OneDrive / Dropbox
+              里，就有了免费的云端备份。
             </p>
             <div className="mt-3 text-xs text-neutral-600">
               {state.status === 'none' && '还没有设置。'}
@@ -89,7 +90,12 @@ export function DataSettings() {
       </div>
 
       <p className="text-xs text-neutral-400">
-        浏览器持久化存储：{persisted === null ? '未知' : persisted ? '✓ 已开启（浏览器不会自动清理数据）' : '未开启（安装成应用后通常会开启）'}
+        浏览器持久化存储：
+        {persisted === null
+          ? '未知'
+          : persisted
+            ? '✓ 已开启（浏览器不会自动清理数据）'
+            : '未开启（安装成应用后通常会开启）'}
       </p>
       {message && <p className="text-sm text-neutral-700">{message}</p>}
     </div>

@@ -89,7 +89,7 @@ export function ReviewPage() {
     setBusy(true)
     try {
       await finishReview(month!.id, to, decisions)
-      location.hash = '/month'
+      location.hash = '/'
     } finally {
       setBusy(false)
     }
