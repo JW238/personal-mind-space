@@ -22,7 +22,7 @@ export function RoleStats({ ctx, ym, habitStats }: { ctx: TaskContext; ym: strin
         .map((h) => ({
           id: h.id,
           label: h.title || '习惯',
-          count: [...(habitStats.get(h.id)?.checked ?? [])].filter(inRange).length,
+          count: [...(habitStats.get(h.id)?.counted ?? [])].filter(inRange).length,
         })),
       ...ctx.nodes
         .filter((t) => t.isTask && t.status === 'done' && mine(t) && inRange(doneDate(t)))

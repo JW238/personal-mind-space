@@ -48,6 +48,8 @@ export async function saveHabitLog(date: string, habitId: ID, log: HabitLog) {
     const clean: HabitLog = {}
     if (log.tags?.length) clean.tags = log.tags
     if (log.note?.trim()) clean.note = log.note.trim()
+    if (log.count && log.count > 0) clean.count = Math.min(999, Math.floor(log.count))
+    if (log.networking) clean.networking = true
     await db.days.update(
       day.id,
       touch({

@@ -1,6 +1,6 @@
 import { db } from '../data/db'
 import { isRoleBranch } from '../data/derive'
-import type { ID, MindNode } from '../data/types'
+import type { HabitKind, ID, MindNode } from '../data/types'
 import { newRecord, OpError, touch } from './base'
 
 /**
@@ -228,4 +228,11 @@ export async function setHabitOptions(id: ID, options: string[]) {
   if (!n.habitPerWeek) throw new OpError('这一行还不是习惯')
   const clean = [...new Set(options.map((o) => o.trim()).filter(Boolean))].slice(0, 12)
   await db.nodes.update(id, touch({ habitOptions: clean }))
+}
+
+/** 设置习惯的打卡方式（选项 / 餐食 / 投递） */
+export async function setHabitKind(id: ID, kind: HabitKind) {
+  const n = await getNode(id)
+  if (!n.habitPerWeek) throw new OpError('这一行还不是习惯')
+  await db.nodes.update(id, touch({ habitKind: kind }))
 }

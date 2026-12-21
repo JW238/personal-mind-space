@@ -3,6 +3,7 @@ import { useHabitStats } from '../data/useHabitStats'
 import { CompletedStrip } from '../components/QuadrantBoard'
 import { TaskItem } from '../components/TaskItem'
 import { ROLE_COLORS } from '../data/colors'
+import { formatHabitLog } from '../data/habits'
 import { currentYearMonth, formatShortDate, formatYearMonth, shiftYearMonth } from '../data/dates'
 import { quadrantOf } from '../data/derive'
 import { useAllMonths } from '../data/queries'
@@ -178,7 +179,7 @@ export function ReviewPage() {
               const color = ROLE_COLORS[ctx.roleOf(h.id)?.color ?? 'slate']
               const rate = stat && stat.monthTarget ? Math.round((stat.month / stat.monthTarget) * 100) : 0
               const logs = [...(stat?.logs ?? [])]
-                .filter(([d, l]) => d.startsWith(from + '-') && (l.note || l.tags?.length))
+                .filter(([d, l]) => d.startsWith(from + '-') && formatHabitLog(l))
                 .sort((a, b) => (a[0] < b[0] ? -1 : 1))
               return (
                 <div key={h.id} className="py-2">
@@ -213,9 +214,7 @@ export function ReviewPage() {
                       <ul className="mt-1 space-y-0.5">
                         {logs.map(([d, l]) => (
                           <li key={d}>
-                            <span className="text-neutral-400">{formatShortDate(d)}</span> {l.tags?.join('、')}
-                            {l.tags?.length && l.note ? '：' : ''}
-                            {l.note}
+                            <span className="text-neutral-400">{formatShortDate(d)}</span> {formatHabitLog(l)}
                           </li>
                         ))}
                       </ul>

@@ -1,4 +1,5 @@
 import { formatDayCN, todayString, yearMonthOf } from '../data/dates'
+import { formatHabitLog } from '../data/habits'
 import { useDay, useMonth } from '../data/queries'
 import type { HabitStat } from '../data/useHabitStats'
 import type { ID } from '../data/types'
@@ -51,7 +52,7 @@ export function DiaryPanel({
             <ul className="mt-2 space-y-0.5 text-xs text-neutral-600">
               {habitsDone.map((h) => {
                 const log = habitStats.get(h.id)?.logs.get(date)
-                const detail = [log?.tags?.join('、'), log?.note].filter(Boolean).join('：')
+                const detail = formatHabitLog(log)
                 return (
                   <li key={h.id}>
                     <span className="text-emerald-600">✓</span> {h.title || '未命名'}

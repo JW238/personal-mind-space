@@ -98,6 +98,7 @@ export async function finishReview(sourceMonthId: ID, targetYearMonth: string, d
         note: node.note,
         isTask: !node.habitPerWeek,
         habitPerWeek: node.habitPerWeek,
+        habitKind: node.habitKind,
         habitOptions: node.habitOptions,
         urgent,
         important,

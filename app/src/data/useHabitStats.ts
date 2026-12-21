@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
 import { addDays, todayString, weekStartOf } from './dates'
 import { db } from './db'
+import { countsTowardGoal } from './habits'
 import { useAllMonths } from './queries'
 import { useTaskContext } from './useTaskContext'
 import type { HabitLog, ID, MindNode } from './types'
@@ -16,6 +17,8 @@ export interface HabitStat {
   monthTarget: number
   /** 所有打过勾的日期（含迁移前的旧版本），用来画任意一周 */
   checked: Set<string>
+  /** 其中算进目标的日期（放纵餐不算） */
+  counted: Set<string>
   /** 每次打卡写下的选项和文字（按日期） */
   logs: Map<string, HabitLog>
   /** 这个习惯和它迁移前的旧版本的 id（取消打卡时一起清掉） */
@@ -53,15 +56,17 @@ export function useHabitStats(): Map<ID, HabitStat> | undefined {
         const log = d.habitLogs?.[id]
         if (log) logs.set(d.date, log)
       }
+      const counted = new Set([...checked].filter((d) => countsTowardGoal(n, logs.get(d))))
       const ym = ymOf.get(n.monthId) ?? ''
       const [y, m] = ym.split('-').map(Number)
       const daysInMonth = y ? new Date(y, m, 0).getDate() : 30
       result.set(n.id, {
         perWeek: n.habitPerWeek,
-        week: weekDates.filter((d) => checked.has(d)).length,
-        month: [...checked].filter((d) => d.startsWith(ym + '-')).length,
+        week: weekDates.filter((d) => counted.has(d)).length,
+        month: [...counted].filter((d) => d.startsWith(ym + '-')).length,
         monthTarget: Math.round((n.habitPerWeek * daysInMonth) / 7),
         checked,
+        counted,
         logs,
         ids: [...chain],
       })

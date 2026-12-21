@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { formatShortDate, todayString, weekdayShort, yearMonthOf } from '../data/dates'
-import { habitOptionsOf } from '../data/habits'
+import { formatShortDate, monthDates, shiftYearMonth, todayString, weekdayShort, yearMonthOf } from '../data/dates'
+import { formatHabitLog, habitKindOf, habitOptionsOf, MEAL_COLORS } from '../data/habits'
 import type { HabitStat } from '../data/useHabitStats'
 import type { MindNode } from '../data/types'
 import { clearHabitDay, saveHabitLog } from '../ops/days'
@@ -8,7 +8,8 @@ import { clearHabitDay, saveHabitLog } from '../ops/days'
 /**
  * 习惯的两个小弹窗：
  * - HabitCard：点某一天的格子 → 选选项（可多选）、写一句干了什么 → 完成
- * - HabitPie：点习惯名 → 各选项占比的饼图（比如健身各部位）
+ *   餐食类：健康餐 / 放纵餐二选一；投递类：投递数量 + 有没有 networking
+ * - HabitPie：点习惯名 → 各选项占比的饼图；投递类是总数和每天的柱状图
  */
 
 /** 浮在某个元素下方的小窗；点外面或按 Esc 关闭 */
@@ -72,16 +73,29 @@ export function HabitCard({
   anchor: DOMRect
   onClose: () => void
 }) {
+  const kind = habitKindOf(habit)
   const options = habitOptionsOf(habit)
   const checked = !!stat?.checked.has(date)
   const existing = stat?.logs.get(date)
   const [tags, setTags] = useState<string[]>(existing?.tags ?? [])
   const [note, setNote] = useState(existing?.note ?? '')
+  const [count, setCount] = useState(existing?.count ?? 0)
+  const [networking, setNetworking] = useState(!!existing?.networking)
+  // 投递类：选了 networking 才写文字（以前写过文字的也显示，免得保存时丢掉）
+  const showNote = kind !== 'apply' || networking || !!existing?.note
+  const missing =
+    kind === 'meal' && !tags.length
+      ? '先选健康餐还是放纵餐'
+      : kind === 'apply' && !count && !networking && !note.trim()
+        ? '填投递数量，或选 networking'
+        : ''
   // 以前选过、但现在已经不在选项里的，也显示出来，免得保存时悄悄丢掉
   const shown = [...options, ...tags.filter((t) => !options.includes(t))]
 
   async function save() {
-    await saveHabitLog(date, habit.id, { tags, note })
+    if (missing) return
+    const log = kind === 'apply' ? { tags, count, networking, note: showNote ? note : '' } : { ...existing, tags, note }
+    await saveHabitLog(date, habit.id, log)
     onClose()
   }
   async function uncheck() {
@@ -102,13 +116,21 @@ export function HabitCard({
         <div className="mb-3 flex flex-wrap gap-1.5">
           {shown.map((t) => {
             const on = tags.includes(t)
+            const c = (kind === 'meal' && MEAL_COLORS[t]) || color
             return (
               <button
                 key={t}
-                onClick={() => setTags(on ? tags.filter((x) => x !== t) : [...tags, t])}
+                onMouseDown={(e) => e.preventDefault() /* 光标留在文字框里 */}
+                onClick={() => setTags(on ? tags.filter((x) => x !== t) : kind === 'meal' ? [t] : [...tags, t])}
                 aria-pressed={on}
                 className={`rounded-full border px-3 py-1 text-xs ${on ? 'text-white' : 'border-neutral-200 text-neutral-600 hover:bg-neutral-50'}`}
-                style={on ? { backgroundColor: color, borderColor: color } : undefined}
+                style={
+                  on
+                    ? { backgroundColor: c, borderColor: c }
+                    : kind === 'meal'
+                      ? { borderColor: c, color: c }
+                      : undefined
+                }
               >
                 {t}
               </button>
@@ -117,21 +139,74 @@ export function HabitCard({
         </div>
       )}
 
-      <textarea
-        autoFocus
-        value={note}
-        onChange={(e) => setNote(e.currentTarget.value)}
-        onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing || e.keyCode === 229) return
-          if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault()
-            save()
+      {kind === 'apply' && (
+        <div className="mb-3 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[13px] text-neutral-700">投递 coop 数量</span>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setCount(Math.max(0, count - 1))}
+                aria-label="少一份"
+                className="h-7 w-7 rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-50"
+              >
+                −
+              </button>
+              <input
+                autoFocus
+                inputMode="numeric"
+                aria-label="投递数量"
+                value={count}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => setCount(Math.min(999, Number(e.currentTarget.value.replace(/\D/g, '')) || 0))}
+                onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && save()}
+                className="h-7 w-12 rounded-lg border border-neutral-200 text-center tabular-nums outline-none focus:border-neutral-400"
+              />
+              <button
+                onClick={() => setCount(Math.min(999, count + 1))}
+                aria-label="多一份"
+                className="h-7 w-7 rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-50"
+              >
+                +
+              </button>
+            </div>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-[13px] text-neutral-700">有没有 networking</span>
+            <button
+              onClick={() => setNetworking(!networking)}
+              aria-pressed={networking}
+              className={`rounded-full border px-3 py-1 text-xs ${networking ? 'text-white' : 'border-neutral-200 text-neutral-600 hover:bg-neutral-50'}`}
+              style={networking ? { backgroundColor: color, borderColor: color } : undefined}
+            >
+              {networking ? '✓ 有 networking' : '没有'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showNote && (
+        <textarea
+          autoFocus={kind !== 'apply' || !existing?.note}
+          value={note}
+          onChange={(e) => setNote(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault()
+              save()
+            }
+          }}
+          rows={2}
+          placeholder={
+            kind === 'meal'
+              ? '具体吃了什么？（回车完成）'
+              : kind === 'apply'
+                ? '和谁聊了？聊了什么？（回车完成）'
+                : '干了什么？（可以不写，回车完成）'
           }
-        }}
-        rows={2}
-        placeholder="干了什么？（可以不写，回车完成）"
-        className="w-full resize-none rounded-lg border border-neutral-200 px-2.5 py-2 text-[13px] outline-none focus:border-neutral-400"
-      />
+          className="w-full resize-none rounded-lg border border-neutral-200 px-2.5 py-2 text-[13px] outline-none focus:border-neutral-400"
+        />
+      )}
 
       <div className="mt-3 flex items-center justify-end gap-2">
         {checked && (
@@ -142,12 +217,16 @@ export function HabitCard({
             取消打卡
           </button>
         )}
+        {/* 提示放在按钮这一行：出现或消失时卡片高度不变，按钮不会跳位 */}
+        {missing && !checked && <span className="mr-auto text-[11px] text-neutral-400">{missing}</span>}
         <button onClick={onClose} className="rounded-lg px-3 py-1.5 text-xs text-neutral-500 hover:bg-neutral-100">
           关闭
         </button>
         <button
           onClick={save}
-          className="rounded-lg bg-neutral-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-neutral-700"
+          disabled={!!missing}
+          title={missing}
+          className="rounded-lg bg-neutral-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-neutral-700 disabled:opacity-30"
         >
           {checked ? '保存' : '完成'}
         </button>
@@ -174,6 +253,7 @@ export function HabitPie({
   const [range, setRange] = useState<'month' | 'all'>('month')
   const ym = yearMonthOf(todayString())
   const dates = [...(stat?.checked ?? [])].filter((d) => range === 'all' || d.startsWith(ym + '-'))
+  const kind = habitKindOf(habit)
   const options = habitOptionsOf(habit)
 
   // 每次训练的每个选项各记 1 次；没选选项的算"未分类"
@@ -186,14 +266,18 @@ export function HabitPie({
   }
   const order = [...options, ...[...counts.keys()].filter((t) => !options.includes(t))]
   const slices = order
-    .map((t, i) => ({ label: t, count: counts.get(t) ?? 0, color: i < SLOTS.length ? SLOTS[i] : GRAY }))
+    .map((t, i) => ({
+      label: t,
+      count: counts.get(t) ?? 0,
+      color: (kind === 'meal' && MEAL_COLORS[t]) || (SLOTS[i] ?? GRAY),
+    }))
     .filter((s) => s.count > 0)
   if (untagged) slices.push({ label: '未分类', count: untagged, color: GRAY })
   const sum = slices.reduce((a, s) => a + s.count, 0)
 
   // 最近几次写的话
   const recent = [...(stat?.logs ?? [])]
-    .filter(([d, l]) => (range === 'all' || d.startsWith(ym + '-')) && (l.note || l.tags?.length))
+    .filter(([d, l]) => (range === 'all' || d.startsWith(ym + '-')) && formatHabitLog(l))
     .sort((a, b) => (a[0] < b[0] ? 1 : -1))
     .slice(0, 4)
 
@@ -221,6 +305,8 @@ export function HabitPie({
 
       {dates.length === 0 ? (
         <p className="py-6 text-center text-xs text-neutral-400">{range === 'month' ? '这个月' : ''}还没有打过卡</p>
+      ) : kind === 'apply' ? (
+        <ApplyStats dates={dates} stat={stat} range={range} />
       ) : (
         <div className="flex items-center gap-4">
           <Donut slices={slices} sum={sum} center={dates.length} />
@@ -238,7 +324,10 @@ export function HabitPie({
           </ul>
         </div>
       )}
-      {options.length > 0 && dates.length > 0 && (
+      {kind === 'meal' && dates.length > 0 && (
+        <p className="mt-3 text-[11px] text-neutral-400">放纵餐会记录，但不算进每周目标。</p>
+      )}
+      {kind === 'options' && options.length > 0 && dates.length > 0 && (
         <p className="mt-3 text-[11px] leading-snug text-neutral-400">
           一次练了几个部位，每个部位各算 1 次，所以比例是"部位出现的比例"。
         </p>
@@ -248,15 +337,78 @@ export function HabitPie({
         <div className="mt-3 border-t border-neutral-100 pt-2">
           <div className="mb-1 text-[11px] text-neutral-400">最近的记录</div>
           {recent.map(([d, l]) => (
-            <div key={d} className="truncate text-xs text-neutral-600">
-              <span className="text-neutral-400">{formatShortDate(d)}</span> {l.tags?.join('、')}
-              {l.tags?.length && l.note ? '：' : ''}
-              {l.note}
+            <div key={d} title={formatHabitLog(l)} className="truncate text-xs text-neutral-600">
+              <span className="text-neutral-400">{formatShortDate(d)}</span> {formatHabitLog(l)}
             </div>
           ))}
         </div>
       )}
     </Popover>
+  )
+}
+
+/** 投递统计：总数 + 柱状图（本月按天，全部按月） */
+function ApplyStats({ dates, stat, range }: { dates: string[]; stat: HabitStat | undefined; range: 'month' | 'all' }) {
+  const logs = dates.map((d) => ({ date: d, log: stat?.logs.get(d) }))
+  const total = logs.reduce((a, x) => a + (x.log?.count ?? 0), 0)
+  const net = logs.filter((x) => x.log?.networking).length
+  const thisMonth = yearMonthOf(todayString())
+  const keys =
+    range === 'month' ? monthDates(thisMonth) : Array.from({ length: 6 }, (_, i) => shiftYearMonth(thisMonth, i - 5))
+  const bars = keys.map((k) => ({
+    key: k,
+    label: range === 'month' ? formatShortDate(k) : `${Number(k.slice(5))}月`,
+    count: logs.filter((x) => x.date.startsWith(k)).reduce((a, x) => a + (x.log?.count ?? 0), 0),
+  }))
+  const max = Math.max(1, ...bars.map((b) => b.count))
+  return (
+    <div>
+      <div className="flex gap-8">
+        <div>
+          <div className="text-2xl font-semibold tabular-nums">{total}</div>
+          <div className="text-[11px] text-neutral-500">份投递</div>
+        </div>
+        <div>
+          <div className="text-2xl font-semibold tabular-nums">{net}</div>
+          <div className="text-[11px] text-neutral-500">天有 networking</div>
+        </div>
+      </div>
+      {total > 0 && (
+        <div className="mt-3">
+          <div className="mb-1 text-[11px] text-neutral-400">
+            {range === 'month' ? '每天投递' : '最近 6 个月投递'}（最多 {max} 份）
+          </div>
+          <div className="flex h-14 items-end gap-0.5 border-b border-neutral-200">
+            {bars.map((b) => (
+              <div
+                key={b.key}
+                title={`${b.label}：${b.count} 份`}
+                className="flex h-full min-w-0 flex-1 items-end justify-center"
+              >
+                <div
+                  className="w-full max-w-6 rounded-t-[3px]"
+                  style={{ height: `${(b.count / max) * 100}%`, backgroundColor: SLOTS[0] }}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="mt-0.5 flex justify-between text-[10px] text-neutral-400">
+            {range === 'month' ? (
+              <>
+                <span>{bars[0].label}</span>
+                <span>{bars[bars.length - 1].label}</span>
+              </>
+            ) : (
+              bars.map((b) => (
+                <span key={b.key} className="flex-1 text-center">
+                  {b.label}
+                </span>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
 

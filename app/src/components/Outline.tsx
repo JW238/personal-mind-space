@@ -19,11 +19,12 @@ import {
   toggleTask,
   toggleUrgent,
   toggleHabit,
+  setHabitKind,
   setHabitOptions,
   setHabitPerWeek,
 } from '../ops/nodes'
 import type { HabitStat } from '../data/useHabitStats'
-import { habitOptionsOf } from '../data/habits'
+import { HABIT_KIND_LABEL, HABIT_KINDS, habitKindOf, habitOptionsOf } from '../data/habits'
 
 /**
  * 大纲编辑器。
@@ -397,9 +398,20 @@ export function Outline({
                       <Pill title="每周多一次" onClick={() => run(() => setHabitPerWeek(id, node.habitPerWeek! + 1))}>
                         +
                       </Pill>
-                      <Pill title="打卡时可以选的选项，比如健身部位" onClick={() => setOptsId(id)}>
-                        选项
+                      <Pill
+                        title="打卡方式：选项（自己定）/ 餐食（健康餐、放纵餐）/ 投递（数量 + networking）。点一下换下一种"
+                        onClick={() => {
+                          const i = HABIT_KINDS.indexOf(habitKindOf(node))
+                          run(() => setHabitKind(id, HABIT_KINDS[(i + 1) % HABIT_KINDS.length]))
+                        }}
+                      >
+                        ⇄ {HABIT_KIND_LABEL[habitKindOf(node)]}
                       </Pill>
+                      {habitKindOf(node) === 'options' && (
+                        <Pill title="打卡时可以选的选项，比如健身部位" onClick={() => setOptsId(id)}>
+                          编辑
+                        </Pill>
+                      )}
                       <Pill title="取消习惯（H）" onClick={() => run(() => toggleHabit(id))}>
                         ×习惯
                       </Pill>

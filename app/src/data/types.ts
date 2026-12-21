@@ -48,6 +48,7 @@ export interface MindNode extends BaseRecord {
   roleId?: ID // 只有一级分支填写；子节点向上查找继承
   isTask: boolean // false = 想法（或习惯）
   habitPerWeek?: number // 有值 = 习惯：每周目标次数（1–7）。习惯不是任务，不进四象限
+  habitKind?: HabitKind // 打卡方式；没设过时按名称猜（见 habitKindOf）
   habitOptions?: string[] // 习惯打卡时可选的选项（比如健身部位）；没设过时按名称给默认值（见 habitOptionsOf）
   urgent: boolean
   important: boolean
@@ -80,7 +81,12 @@ export interface Day extends BaseRecord {
 export interface HabitLog {
   tags?: string[]
   note?: string
+  count?: number // 投递类：这天投了几份
+  networking?: boolean // 投递类：这天有没有 networking
 }
+
+/** 打卡方式：options = 选项 + 文字；meal = 健康餐 / 放纵餐；apply = 投递数量 + networking */
+export type HabitKind = 'options' | 'meal' | 'apply'
 
 /** 全局设置：整个数据库只有一条，id 固定为 "settings" */
 export interface Settings extends BaseRecord {

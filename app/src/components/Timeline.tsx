@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { ROLE_COLORS } from '../data/colors'
 import { addDays, diffDays, parseDate, todayString, weekdayShort } from '../data/dates'
 import { quadrantOf } from '../data/derive'
-import { roleIcon } from '../data/habits'
+import { formatHabitLog, habitKindOf, MEAL_COLORS, roleIcon } from '../data/habits'
 import type { HabitStat } from '../data/useHabitStats'
 import type { ID, MindNode, Role } from '../data/types'
 import { byPriority, type TaskContext } from '../data/useTaskContext'
@@ -489,9 +489,10 @@ function HabitRow({
   onTitle: (anchor: DOMRect) => void
 }) {
   const today = todayString()
-  const count = dates.filter((d) => stat?.checked.has(d)).length
+  const count = dates.filter((d) => stat?.counted.has(d)).length
   const target = mode === 'week' ? habit.habitPerWeek! : Math.round((habit.habitPerWeek! * dates.length) / 7)
   const met = count >= target
+  const kind = habitKindOf(habit)
 
   return (
     <div className="grid h-9 items-center" style={{ gridTemplateColumns: cols }}>
@@ -518,7 +519,11 @@ function HabitRow({
             const on = !!stat?.checked.has(d)
             const future = d > today
             const log = stat?.logs.get(d)
-            const tip = log ? [log.tags?.join('、'), log.note].filter(Boolean).join('：') : ''
+            const tip = formatHabitLog(log)
+            // 餐食：健康餐蓝、放纵餐红、没分类的灰；投递：圆点里写当天投了几份
+            const dotColor = kind === 'meal' ? (MEAL_COLORS[log?.tags?.[0] ?? ''] ?? '#c4c4c4') : color
+            const number = kind === 'apply' && mode === 'week' ? log?.count : undefined
+            const marked = kind === 'apply' ? log?.networking : kind === 'meal' ? log?.note : tip
             return (
               <button
                 key={d}
@@ -528,11 +533,12 @@ function HabitRow({
                 className={`flex items-center justify-center border-l border-neutral-100 ${i === todayIdx ? 'bg-neutral-100/70' : ''} ${future ? '' : 'hover:bg-neutral-50'}`}
               >
                 <span
-                  className={`relative rounded-full ${mode === 'week' ? 'h-4 w-4' : 'h-2.5 w-2.5'} ${on ? '' : future ? '' : 'border border-dashed border-neutral-300'}`}
-                  style={on ? { backgroundColor: color } : undefined}
+                  className={`relative flex items-center justify-center rounded-full text-[11px] font-semibold text-white ${mode !== 'week' ? 'h-2.5 w-2.5' : number ? 'h-5 min-w-5 px-1' : 'h-4 w-4'} ${on ? '' : future ? '' : 'border border-dashed border-neutral-300'}`}
+                  style={on ? { backgroundColor: dotColor } : undefined}
                 >
-                  {/* 写了内容的打卡：右上角一个小黑点 */}
-                  {on && mode === 'week' && tip && (
+                  {on && number}
+                  {/* 右上角小黑点：写了内容（投递类表示有 networking） */}
+                  {on && mode === 'week' && marked && (
                     <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full border border-white bg-neutral-700" />
                   )}
                 </span>
