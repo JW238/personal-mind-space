@@ -221,3 +221,11 @@ export async function setHabitPerWeek(id: ID, perWeek: number) {
   if (!n.habitPerWeek) throw new OpError('这一行还不是习惯')
   await db.nodes.update(id, touch({ habitPerWeek: Math.min(7, Math.max(1, perWeek)) }))
 }
+
+/** 设置习惯打卡时的选项（比如健身部位）；空数组 = 不要选项 */
+export async function setHabitOptions(id: ID, options: string[]) {
+  const n = await getNode(id)
+  if (!n.habitPerWeek) throw new OpError('这一行还不是习惯')
+  const clean = [...new Set(options.map((o) => o.trim()).filter(Boolean))].slice(0, 12)
+  await db.nodes.update(id, touch({ habitOptions: clean }))
+}

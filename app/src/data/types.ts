@@ -21,6 +21,7 @@ export type RoleColor = 'violet' | 'yellow' | 'emerald' | 'orange' | 'sky' | 'ro
 export interface Role extends BaseRecord {
   name: string
   color: RoleColor
+  icon?: string // emoji 图标；没有就按名称猜一个（见 roleIcon）
   order: number
   archived: boolean
 }
@@ -47,6 +48,7 @@ export interface MindNode extends BaseRecord {
   roleId?: ID // 只有一级分支填写；子节点向上查找继承
   isTask: boolean // false = 想法（或习惯）
   habitPerWeek?: number // 有值 = 习惯：每周目标次数（1–7）。习惯不是任务，不进四象限
+  habitOptions?: string[] // 习惯打卡时可选的选项（比如健身部位）；没设过时按名称给默认值（见 habitOptionsOf）
   urgent: boolean
   important: boolean
   status: NodeStatus
@@ -69,8 +71,15 @@ export interface Day extends BaseRecord {
   date: string // "2026-12-15"
   focusIds: ID[] // 今日聚焦，最多 3 个
   habitIds?: ID[] // 这一天打了勾的习惯
+  habitLogs?: Record<ID, HabitLog> // 打卡时选的选项和写的话（按习惯 id）
   journal?: unknown // TipTap 编辑器的文档 JSON
   journalText?: string // 日记的纯文本版本，用于判断"写没写"、以后做搜索
+}
+
+/** 一次习惯打卡的记录 */
+export interface HabitLog {
+  tags?: string[]
+  note?: string
 }
 
 /** 全局设置：整个数据库只有一条，id 固定为 "settings" */

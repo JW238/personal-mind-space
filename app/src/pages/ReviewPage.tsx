@@ -3,7 +3,7 @@ import { useHabitStats } from '../data/useHabitStats'
 import { CompletedStrip } from '../components/QuadrantBoard'
 import { TaskItem } from '../components/TaskItem'
 import { ROLE_COLORS } from '../data/colors'
-import { currentYearMonth, formatYearMonth, shiftYearMonth } from '../data/dates'
+import { currentYearMonth, formatShortDate, formatYearMonth, shiftYearMonth } from '../data/dates'
 import { quadrantOf } from '../data/derive'
 import { useAllMonths } from '../data/queries'
 import { useReviewNeed } from '../data/useReviewNeed'
@@ -177,31 +177,50 @@ export function ReviewPage() {
               const stat = habitStats.get(h.id)
               const color = ROLE_COLORS[ctx.roleOf(h.id)?.color ?? 'slate']
               const rate = stat && stat.monthTarget ? Math.round((stat.month / stat.monthTarget) * 100) : 0
+              const logs = [...(stat?.logs ?? [])]
+                .filter(([d, l]) => d.startsWith(from + '-') && (l.note || l.tags?.length))
+                .sort((a, b) => (a[0] < b[0] ? -1 : 1))
               return (
-                <div key={h.id} className="flex items-center gap-3 py-2">
-                  <span className="text-sm font-bold" style={{ color: color.dot }}>
-                    ↻
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-sm">{h.title || '（未命名习惯）'}</span>
-                  <span className={`text-xs tabular-nums ${rate >= 80 ? 'text-emerald-600' : 'text-neutral-500'}`}>
-                    完成 {stat?.month ?? 0} / {stat?.monthTarget ?? 0} 次（{rate}%）
-                  </span>
-                  <div className="flex shrink-0 rounded-lg bg-neutral-100 p-0.5 text-xs">
-                    {(
-                      [
-                        ['carry', '下月继续'],
-                        ['drop', '放下'],
-                      ] as const
-                    ).map(([action, label]) => (
-                      <button
-                        key={action}
-                        onClick={() => decide(h.id, action)}
-                        className={`rounded-md px-2.5 py-1 ${decisions.get(h.id) === action ? 'bg-white font-medium shadow-sm' : 'text-neutral-500 hover:text-neutral-800'}`}
-                      >
-                        {label}
-                      </button>
-                    ))}
+                <div key={h.id} className="py-2">
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm font-bold" style={{ color: color.dot }}>
+                      ↻
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm">{h.title || '（未命名习惯）'}</span>
+                    <span className={`text-xs tabular-nums ${rate >= 80 ? 'text-emerald-600' : 'text-neutral-500'}`}>
+                      完成 {stat?.month ?? 0} / {stat?.monthTarget ?? 0} 次（{rate}%）
+                    </span>
+                    <div className="flex shrink-0 rounded-lg bg-neutral-100 p-0.5 text-xs">
+                      {(
+                        [
+                          ['carry', '下月继续'],
+                          ['drop', '放下'],
+                        ] as const
+                      ).map(([action, label]) => (
+                        <button
+                          key={action}
+                          onClick={() => decide(h.id, action)}
+                          className={`rounded-md px-2.5 py-1 ${decisions.get(h.id) === action ? 'bg-white font-medium shadow-sm' : 'text-neutral-500 hover:text-neutral-800'}`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
+                  {logs.length > 0 && (
+                    <details className="mt-1 pl-6 text-xs text-neutral-500">
+                      <summary className="cursor-pointer select-none">这个月的 {logs.length} 条记录</summary>
+                      <ul className="mt-1 space-y-0.5">
+                        {logs.map(([d, l]) => (
+                          <li key={d}>
+                            <span className="text-neutral-400">{formatShortDate(d)}</span> {l.tags?.join('、')}
+                            {l.tags?.length && l.note ? '：' : ''}
+                            {l.note}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                 </div>
               )
             })}

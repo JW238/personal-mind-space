@@ -46,8 +46,21 @@ export function DiaryPanel({
           </h2>
           <p className="mt-1 text-xs text-neutral-500">
             {tasks.length > 0 ? `排了 ${tasks.length} 件，完成 ${done} 件` : '这天没有排任务'}
-            {habitsDone.length > 0 && ` · 习惯：${habitsDone.map((h) => h.title || '未命名').join('、')}`}
           </p>
+          {habitsDone.length > 0 && (
+            <ul className="mt-2 space-y-0.5 text-xs text-neutral-600">
+              {habitsDone.map((h) => {
+                const log = habitStats.get(h.id)?.logs.get(date)
+                const detail = [log?.tags?.join('、'), log?.note].filter(Boolean).join('：')
+                return (
+                  <li key={h.id}>
+                    <span className="text-emerald-600">✓</span> {h.title || '未命名'}
+                    {detail && <span className="text-neutral-500"> · {detail}</span>}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </div>
         <button
           onClick={onClose}

@@ -8,6 +8,8 @@ import type { Month } from '../data/types'
 import { addRoleBranch, createMonth } from '../ops/months'
 import { useLocalStorage } from '../useLocalStorage'
 import { useHabitStats } from '../data/useHabitStats'
+import { useTaskContext } from '../data/useTaskContext'
+import { RoleStats } from './RoleStats'
 
 /**
  * 本月大纲（左侧抽屉里）：按角色拆解这个月的目标。
@@ -43,6 +45,7 @@ function MonthOutline({ month }: { month: Month }) {
   const activeRoles = useActiveRoles()
   const [hideDone, setHideDone] = useLocalStorage('pms.hideDone', false)
   const habitStats = useHabitStats()
+  const ctx = useTaskContext()
   const [collapsedList, setCollapsedList] = useLocalStorage<string[]>('pms.collapsed', [])
   const collapsed = useMemo(() => new Set(collapsedList), [collapsedList])
 
@@ -96,12 +99,14 @@ function MonthOutline({ month }: { month: Month }) {
               它会出现在时间线左栏，拖到某一天就排上了
             </li>
             <li>
-              每周重复几次的事（健身、给爸妈打电话）点 <b>设为习惯</b>，在时间线上每天打勾
+              每周重复几次的事（健身、给爸妈打电话）点 <b>设为习惯</b>，在时间线上点格子打卡
             </li>
           </ol>
           <p className="mt-2 text-xs text-neutral-500">不是每条都要是任务：只是想法、方向的，保持原样就好。</p>
         </div>
       )}
+
+      {!isEmpty && ctx && habitStats && <RoleStats ctx={ctx} ym={month.yearMonth} habitStats={habitStats} />}
 
       <div className="mb-4 flex items-center justify-between text-xs text-neutral-500">
         <span>

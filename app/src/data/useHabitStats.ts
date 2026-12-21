@@ -4,7 +4,7 @@ import { addDays, todayString, weekStartOf } from './dates'
 import { db } from './db'
 import { useAllMonths } from './queries'
 import { useTaskContext } from './useTaskContext'
-import type { ID, MindNode } from './types'
+import type { HabitLog, ID, MindNode } from './types'
 
 export interface HabitStat {
   perWeek: number
@@ -16,6 +16,10 @@ export interface HabitStat {
   monthTarget: number
   /** 所有打过勾的日期（含迁移前的旧版本），用来画任意一周 */
   checked: Set<string>
+  /** 每次打卡写下的选项和文字（按日期） */
+  logs: Map<string, HabitLog>
+  /** 这个习惯和它迁移前的旧版本的 id（取消打卡时一起清掉） */
+  ids: ID[]
 }
 
 /**
@@ -40,7 +44,15 @@ export function useHabitStats(): Map<ID, HabitStat> | undefined {
       const chain = new Set<ID>()
       for (let c: MindNode | undefined = n; c; c = c.carriedFrom ? ctx.tree.byId.get(c.carriedFrom) : undefined)
         chain.add(c.id)
-      const checked = new Set(days.filter((d) => d.habitIds!.some((id) => chain.has(id))).map((d) => d.date))
+      const checked = new Set<string>()
+      const logs = new Map<string, HabitLog>()
+      for (const d of days) {
+        const id = d.habitIds!.find((x) => chain.has(x))
+        if (!id) continue
+        checked.add(d.date)
+        const log = d.habitLogs?.[id]
+        if (log) logs.set(d.date, log)
+      }
       const ym = ymOf.get(n.monthId) ?? ''
       const [y, m] = ym.split('-').map(Number)
       const daysInMonth = y ? new Date(y, m, 0).getDate() : 30
@@ -50,6 +62,8 @@ export function useHabitStats(): Map<ID, HabitStat> | undefined {
         month: [...checked].filter((d) => d.startsWith(ym + '-')).length,
         monthTarget: Math.round((n.habitPerWeek * daysInMonth) / 7),
         checked,
+        logs,
+        ids: [...chain],
       })
     }
     return result

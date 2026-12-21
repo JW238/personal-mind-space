@@ -35,6 +35,10 @@ export async function renameRole(id: ID, name: string) {
   await db.roles.update(id, touch({ name: trimmed }))
 }
 
+export async function setRoleIcon(id: ID, icon: string) {
+  await db.roles.update(id, touch({ icon: icon.trim() || undefined }))
+}
+
 export async function setRoleColor(id: ID, color: RoleColor) {
   await db.transaction('rw', db.roles, async () => {
     const roles = await activeRoles()

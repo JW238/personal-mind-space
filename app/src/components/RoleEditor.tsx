@@ -3,7 +3,8 @@ import { COLOR_ORDER, MAX_ROLES, ROLE_COLORS } from '../data/colors'
 import { useActiveRoles } from '../data/queries'
 import type { Role } from '../data/types'
 import { OpError } from '../ops/base'
-import { addRole, deleteRole, moveRole, renameRole, setRoleColor } from '../ops/roles'
+import { addRole, deleteRole, moveRole, renameRole, setRoleColor, setRoleIcon } from '../ops/roles'
+import { roleIcon } from '../data/habits'
 
 /**
  * 角色编辑器：首次设置和"设置"页面共用。
@@ -72,6 +73,20 @@ function RoleRow({
           title="更换颜色"
           className="h-4 w-4 shrink-0 rounded-full ring-offset-2 hover:ring-2 hover:ring-neutral-300"
           style={{ backgroundColor: color.dot }}
+        />
+        <input
+          key={'icon' + (role.icon ?? '')}
+          defaultValue={roleIcon(role)}
+          title="图标：换成任意一个 emoji"
+          aria-label="角色图标"
+          maxLength={4}
+          onFocus={(e) => e.currentTarget.select()}
+          onBlur={(e) => {
+            const v = e.currentTarget.value.trim()
+            if (v !== roleIcon(role)) run(() => setRoleIcon(role.id, v))
+          }}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          className="w-8 shrink-0 rounded px-1 py-0.5 text-center text-sm outline-none hover:bg-neutral-50 focus:bg-neutral-100"
         />
         {/* key 包含名称：名称在别处被修改时，输入框会重新读取 */}
         <input

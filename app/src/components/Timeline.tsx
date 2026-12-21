@@ -2,12 +2,13 @@ import { useRef, useState } from 'react'
 import { ROLE_COLORS } from '../data/colors'
 import { addDays, diffDays, parseDate, todayString, weekdayShort } from '../data/dates'
 import { quadrantOf } from '../data/derive'
+import { roleIcon } from '../data/habits'
 import type { HabitStat } from '../data/useHabitStats'
-import type { ID, MindNode } from '../data/types'
+import type { ID, MindNode, Role } from '../data/types'
 import { byPriority, type TaskContext } from '../data/useTaskContext'
-import { toggleHabitDay } from '../ops/days'
 import { toggleDone } from '../ops/nodes'
 import { scheduleTask, setTaskEnd } from '../ops/schedule'
+import { HabitCard, HabitPie } from './HabitPopovers'
 import { QuadrantBadge } from './QuadrantBadge'
 import { DRAG_TYPE, type DragPayload, readDrag } from './drag'
 
@@ -23,69 +24,70 @@ interface Props {
   onOpenDay: (date: string) => void
   selectedDay: string | null
   mode: 'week' | 'month'
+  /** 只看某个角色；null = 全部 */
+  roleFilter: ID | null
 }
 
+type Pop =
+  { kind: 'card'; habit: MindNode; date: string; anchor: DOMRect } | { kind: 'pie'; habit: MindNode; anchor: DOMRect }
+
 /**
- * 时间线：横轴是日期，纵轴按角色分组。
- * - 一次性任务 = 一段线（start → due），可以拖动平移、拖右端改长度
- * - 习惯 = 一串点，点一下当天的格子就算完成
- * - 每个角色组的最右边：这段时间里完成了什么（堆叠条形图）
+ * 时间线：横轴是日期，分成上下两块。
+ * - 任务：一段线（start → due），可以拖动平移、拖右端改长度；完成的沉到底部并折叠
+ * - 习惯：一串点，点当天的格子打卡（可选选项、写一句话），点习惯名看占比饼图
+ * 角色只是行首的小图标，统计在大纲里看。
  */
-export function Timeline({ ctx, dates, habitStats, monthIds, journalDates, onOpenDay, selectedDay, mode }: Props) {
+export function Timeline({
+  ctx,
+  dates,
+  habitStats,
+  monthIds,
+  journalDates,
+  onOpenDay,
+  selectedDay,
+  mode,
+  roleFilter,
+}: Props) {
   const today = todayString()
   const first = dates[0]
   const last = dates[dates.length - 1]
   const n = dates.length
   const todayIdx = dates.indexOf(today)
   const [hoverCol, setHoverCol] = useState<number | null>(null)
+  const [showDone, setShowDone] = useState(false)
+  const [pop, setPop] = useState<Pop | null>(null)
 
-  const inRange = (d: string) => d >= first && d <= last
+  const roleOf = (id: ID): Role | undefined => ctx.roleOf(id)
+  const pass = (id: ID) => !roleFilter || roleOf(id)?.id === roleFilter
+  const colorOf = (id: ID) => ROLE_COLORS[roleOf(id)?.color ?? 'slate']
 
   // 这段时间里排了日子的任务
-  const tasks = ctx.nodes
-    .filter(
-      (t) =>
-        t.isTask &&
-        t.start &&
-        !t.inInbox &&
-        (t.status === 'open' || t.status === 'done') &&
-        t.start <= last &&
-        (t.due ?? t.start) >= first,
-    )
-    .sort(byPriority(ctx))
-  // 这段时间所在月份的习惯
-  const habits = ctx.nodes.filter((h) => h.habitPerWeek && monthIds.has(h.monthId) && h.status === 'open')
+  const tasks = ctx.nodes.filter(
+    (t) =>
+      t.isTask &&
+      t.start &&
+      !t.inInbox &&
+      (t.status === 'open' || t.status === 'done') &&
+      t.start <= last &&
+      (t.due ?? t.start) >= first &&
+      pass(t.id),
+  )
+  // 按开始日期排；同一天开始的，重要的在前
+  const prio = byPriority(ctx)
+  const byStart = (a: MindNode, b: MindNode) => (a.start! < b.start! ? -1 : a.start! > b.start! ? 1 : prio(a, b))
+  const openTasks = tasks.filter((t) => t.status === 'open').sort(byStart)
+  const doneTasks = tasks.filter((t) => t.status === 'done').sort(byStart)
 
-  // 按角色分组；没有内容的角色也显示一行，方便把任务拖进去
-  const activeRoles = [...ctx.roleMap.values()]
-    .filter((r) => !r.deletedAt && !r.archived)
-    .sort((a, b) => a.order - b.order)
-  const groups = activeRoles.map((role) => ({
-    role,
-    tasks: tasks.filter((t) => ctx.roleOf(t.id)?.id === role.id),
-    habits: habits.filter((h) => ctx.roleOf(h.id)?.id === role.id),
-  }))
-
-  // 堆叠条形图：每个角色在这段时间里完成了多少次（任务完成 1 次 = 1，习惯打一次勾 = 1）
-  const doneDate = (t: MindNode) => (t.doneAt ? todayString(new Date(t.doneAt)) : '')
-  const habitCount = (h: MindNode) => [...(habitStats.get(h.id)?.checked ?? [])].filter(inRange).length
-  const summaries = groups.map((g) => {
-    const parts = [
-      ...g.habits.map((h) => ({ id: h.id, label: h.title || '习惯', count: habitCount(h) })),
-      ...ctx.nodes
-        .filter((t) => t.isTask && t.status === 'done' && ctx.roleOf(t.id)?.id === g.role.id && inRange(doneDate(t)))
-        .map((t) => ({ id: t.id, label: t.title || '任务', count: 1 })),
-    ].filter((p) => p.count > 0)
-    return { total: parts.reduce((s, p) => s + p.count, 0), parts }
-  })
-  const maxTotal = Math.max(1, ...summaries.map((s) => s.total))
+  // 这段时间所在月份的习惯，按角色顺序
+  const roleOrder = (id: ID) => roleOf(id)?.order ?? 99
+  const habits = ctx.nodes
+    .filter((h) => h.habitPerWeek && monthIds.has(h.monthId) && h.status === 'open' && pass(h.id))
+    .sort((a, b) => roleOrder(a.id) - roleOrder(b.id) || a.order - b.order)
 
   // 今天排了几件（未完成）：超过 3 件提醒
-  const todayCount = tasks.filter(
-    (t) => t.status === 'open' && t.start! <= today && (t.due ?? t.start)! >= today,
-  ).length
+  const todayCount = openTasks.filter((t) => t.start! <= today && (t.due ?? t.start)! >= today).length
 
-  const cols = `minmax(150px, 190px) repeat(${n}, minmax(0, 1fr)) 150px`
+  const cols = `minmax(170px, 220px) repeat(${n}, minmax(0, 1fr)) 72px`
 
   /** 放下：从左栏拖进来，或在时间线上平移 */
   function onDropAt(e: React.DragEvent, col: number) {
@@ -95,8 +97,27 @@ export function Timeline({ ctx, dates, habitStats, monthIds, journalDates, onOpe
     if (p) scheduleTask(p.id, addDays(dates[col], -p.grabOffset))
   }
 
+  const dropProps = { todayIdx, hoverCol, setHoverCol, onDropAt }
+  const taskRow = (t: MindNode) => {
+    const role = roleOf(t.id)
+    const color = colorOf(t.id)
+    return (
+      <TaskRow
+        key={t.id}
+        task={t}
+        icon={role ? roleIcon(role) : '·'}
+        roleName={role?.name ?? ''}
+        dates={dates}
+        cols={cols}
+        color={color.dot}
+        soft={color.soft}
+        {...dropProps}
+      />
+    )
+  }
+
   return (
-    <div className="min-w-0">
+    <div className="min-w-[640px]">
       {/* 表头：日期 */}
       <div
         className="sticky top-0 z-10 grid border-b border-neutral-200 bg-white"
@@ -131,8 +152,7 @@ export function Timeline({ ctx, dates, habitStats, monthIds, journalDates, onOpe
                   <span className="text-xs font-medium">{isToday ? '今天' : `周${weekdayShort(d)}`}</span>
                   <span className={`text-[11px] ${isToday ? 'text-neutral-300' : 'text-neutral-400'}`}>
                     {dt.getMonth() + 1}/{dt.getDate()}
-                    {journalDates.has(d) && ' ✎'}
-                    {isToday && !journalDates.has(d) && ' ✎'}
+                    {(journalDates.has(d) || isToday) && ' ✎'}
                   </span>
                 </>
               ) : (
@@ -146,66 +166,105 @@ export function Timeline({ ctx, dates, habitStats, monthIds, journalDates, onOpe
             </button>
           )
         })}
-        <div className="flex items-end pb-1.5 pl-3 text-xs text-neutral-400">
-          {mode === 'week' ? '本周完成' : '本月完成'}
-        </div>
+        <div />
       </div>
 
-      {groups.map((g, gi) => {
-        const color = ROLE_COLORS[g.role.color]
-        const sum = summaries[gi]
-        return (
-          <div key={g.role.id} className="border-b border-neutral-100 pb-1">
-            {/* 角色标题行 + 堆叠条形图 */}
-            <div className="grid items-center pt-3 pb-1" style={{ gridTemplateColumns: cols }}>
-              <div className="flex items-center gap-1.5 text-sm font-semibold">
-                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color.dot }} />
-                {g.role.name}
-              </div>
-              <div style={{ gridColumn: `span ${n}` }} />
-              <StackedBar parts={sum.parts} total={sum.total} max={maxTotal} color={color.dot} />
-            </div>
+      {/* 任务 */}
+      <SectionTitle cols={cols} title="任务" sub={openTasks.length ? `${openTasks.length} 件没做完` : ''} />
+      {openTasks.map(taskRow)}
+      {openTasks.length === 0 && (
+        <DropRow
+          cols={cols}
+          n={n}
+          {...dropProps}
+          hint={doneTasks.length ? '都做完了 🎉 还可以从左边再拖一件' : '把左边「还没排的事」拖到某一天'}
+        />
+      )}
+      {doneTasks.length > 0 && (
+        <>
+          <button
+            onClick={() => setShowDone((v) => !v)}
+            className="mt-1 flex items-center gap-1 rounded px-1 py-1 text-xs text-neutral-500 hover:bg-neutral-100"
+          >
+            <span className="inline-block w-3 text-center">{showDone ? '▾' : '▸'}</span>
+            已完成 {doneTasks.length} 件
+          </button>
+          {showDone && doneTasks.map(taskRow)}
+        </>
+      )}
 
-            {g.habits.map((h) => (
-              <HabitRow
-                key={h.id}
-                habit={h}
-                dates={dates}
-                cols={cols}
-                color={color.dot}
-                stat={habitStats.get(h.id)}
-                todayIdx={todayIdx}
-                mode={mode}
-              />
-            ))}
-            {g.tasks.map((t) => (
-              <TaskRow
-                key={t.id}
-                task={t}
-                dates={dates}
-                cols={cols}
-                color={color.dot}
-                soft={color.soft}
-                todayIdx={todayIdx}
-                hoverCol={hoverCol}
-                setHoverCol={setHoverCol}
-                onDropAt={onDropAt}
-              />
-            ))}
-            {g.tasks.length === 0 && g.habits.length === 0 && (
-              <DropRow
-                cols={cols}
-                n={n}
-                todayIdx={todayIdx}
-                hoverCol={hoverCol}
-                setHoverCol={setHoverCol}
-                onDropAt={onDropAt}
-                hint={`把「${g.role.name}」的任务从左边拖到某一天`}
-              />
-            )}
-          </div>
+      {/* 习惯 */}
+      <SectionTitle
+        cols={cols}
+        title="习惯"
+        sub={habits.length ? '点格子打卡 · 点名字看统计' : ''}
+        right={mode === 'week' ? '本周' : '本月'}
+      />
+      {habits.map((h) => {
+        const role = roleOf(h.id)
+        return (
+          <HabitRow
+            key={h.id}
+            habit={h}
+            icon={role ? roleIcon(role) : '·'}
+            roleName={role?.name ?? ''}
+            dates={dates}
+            cols={cols}
+            color={colorOf(h.id).dot}
+            stat={habitStats.get(h.id)}
+            todayIdx={todayIdx}
+            mode={mode}
+            onCell={(date, anchor) => setPop({ kind: 'card', habit: h, date, anchor })}
+            onTitle={(anchor) => setPop({ kind: 'pie', habit: h, anchor })}
+          />
         )
       })}
+      {habits.length === 0 && (
+        <p className="py-2 pl-1 text-xs text-neutral-400">
+          还没有习惯。在 ☰ 大纲里选中一行，点「设为习惯」（比如健身、每周 3 次）。
+        </p>
+      )}
+
+      {pop?.kind === 'card' && (
+        <HabitCard
+          key={pop.habit.id + pop.date}
+          habit={pop.habit}
+          date={pop.date}
+          stat={habitStats.get(pop.habit.id)}
+          color={colorOf(pop.habit.id).dot}
+          anchor={pop.anchor}
+          onClose={() => {
+            // 保存是异步的：保存完才关的时候，别把这期间打开的另一个小窗也关掉
+            const mine = pop
+            setPop((cur) => (cur === mine ? null : cur))
+          }}
+        />
+      )}
+      {pop?.kind === 'pie' && (
+        <HabitPie
+          key={pop.habit.id}
+          habit={pop.habit}
+          stat={habitStats.get(pop.habit.id)}
+          anchor={pop.anchor}
+          onClose={() => {
+            const mine = pop
+            setPop((cur) => (cur === mine ? null : cur))
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function SectionTitle({ cols, title, sub, right }: { cols: string; title: string; sub?: string; right?: string }) {
+  return (
+    <div className="grid items-end pt-4 pb-1" style={{ gridTemplateColumns: cols }}>
+      <div className="flex items-baseline gap-2">
+        <span className="text-sm font-semibold">{title}</span>
+        {sub && <span className="text-[11px] text-neutral-400">{sub}</span>}
+      </div>
+      <div style={{ gridColumn: '2 / -2' }} />
+      <div className="pl-3 text-[11px] text-neutral-400">{right}</div>
     </div>
   )
 }
@@ -270,6 +329,8 @@ function DropRow(props: {
 
 function TaskRow({
   task,
+  icon,
+  roleName,
   dates,
   cols,
   color,
@@ -280,6 +341,8 @@ function TaskRow({
   onDropAt,
 }: {
   task: MindNode
+  icon: string
+  roleName: string
   dates: string[]
   cols: string
   color: string
@@ -337,6 +400,9 @@ function TaskRow({
         >
           {done && '✓'}
         </button>
+        <span className="w-4 shrink-0 text-center text-[13px]" title={roleName}>
+          {icon}
+        </span>
         <span className={`min-w-0 flex-1 truncate text-[13px] ${done ? 'line-through' : ''}`} title={task.title}>
           {task.title || '未命名任务'}
         </span>
@@ -399,20 +465,28 @@ function TaskRow({
 
 function HabitRow({
   habit,
+  icon,
+  roleName,
   dates,
   cols,
   color,
   stat,
   todayIdx,
   mode,
+  onCell,
+  onTitle,
 }: {
   habit: MindNode
+  icon: string
+  roleName: string
   dates: string[]
   cols: string
   color: string
   stat: HabitStat | undefined
   todayIdx: number
   mode: 'week' | 'month'
+  onCell: (date: string, anchor: DOMRect) => void
+  onTitle: (anchor: DOMRect) => void
 }) {
   const today = todayString()
   const count = dates.filter((d) => stat?.checked.has(d)).length
@@ -420,14 +494,19 @@ function HabitRow({
   const met = count >= target
 
   return (
-    <div className="grid h-8 items-center" style={{ gridTemplateColumns: cols }}>
+    <div className="grid h-9 items-center" style={{ gridTemplateColumns: cols }}>
       <div className="flex min-w-0 items-center gap-1.5 pr-2">
-        <span className="w-3.5 shrink-0 text-center text-[12px] font-bold" style={{ color }}>
-          ↻
+        <span className="w-3.5 shrink-0" />
+        <span className="w-4 shrink-0 text-center text-[13px]" title={roleName}>
+          {icon}
         </span>
-        <span className="min-w-0 flex-1 truncate text-[13px]" title={habit.title}>
+        <button
+          onClick={(e) => onTitle(e.currentTarget.getBoundingClientRect())}
+          title="看统计"
+          className="min-w-0 flex-1 truncate rounded px-1 text-left text-[13px] underline-offset-2 hover:bg-neutral-100 hover:underline"
+        >
           {habit.title || '未命名习惯'}
-        </span>
+        </button>
         <span className="shrink-0 text-[11px] text-neutral-400">{habit.habitPerWeek}/周</span>
       </div>
       <div className="relative h-full" style={{ gridColumn: `span ${dates.length}` }}>
@@ -438,18 +517,25 @@ function HabitRow({
           {dates.map((d, i) => {
             const on = !!stat?.checked.has(d)
             const future = d > today
+            const log = stat?.logs.get(d)
+            const tip = log ? [log.tags?.join('、'), log.note].filter(Boolean).join('：') : ''
             return (
               <button
                 key={d}
                 disabled={future}
-                onClick={() => toggleHabitDay(d, habit.id)}
-                title={future ? '' : on ? '取消' : '完成了'}
+                onClick={(e) => onCell(d, e.currentTarget.getBoundingClientRect())}
+                title={future ? '' : on ? tip || '已完成（点开可以补写）' : '打卡'}
                 className={`flex items-center justify-center border-l border-neutral-100 ${i === todayIdx ? 'bg-neutral-100/70' : ''} ${future ? '' : 'hover:bg-neutral-50'}`}
               >
                 <span
-                  className={`rounded-full ${mode === 'week' ? 'h-4 w-4' : 'h-2.5 w-2.5'} ${on ? '' : future ? '' : 'border border-dashed border-neutral-300'}`}
+                  className={`relative rounded-full ${mode === 'week' ? 'h-4 w-4' : 'h-2.5 w-2.5'} ${on ? '' : future ? '' : 'border border-dashed border-neutral-300'}`}
                   style={on ? { backgroundColor: color } : undefined}
-                />
+                >
+                  {/* 写了内容的打卡：右上角一个小黑点 */}
+                  {on && mode === 'week' && tip && (
+                    <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full border border-white bg-neutral-700" />
+                  )}
+                </span>
               </button>
             )
           })}
@@ -457,51 +543,7 @@ function HabitRow({
       </div>
       <div className={`pl-3 text-[11px] tabular-nums ${met ? 'text-emerald-600' : 'text-neutral-500'}`}>
         {met && '✓ '}
-        {count}/{target} 次
-      </div>
-    </div>
-  )
-}
-
-/** 堆叠条形图：长度 = 完成次数（各角色共用同一个刻度，可以互相比较），每段 = 一件事 */
-function StackedBar({
-  parts,
-  total,
-  max,
-  color,
-}: {
-  parts: Array<{ id: string; label: string; count: number }>
-  total: number
-  max: number
-  color: string
-}) {
-  const shades = [1, 0.6, 0.38, 0.8, 0.5, 0.28]
-  const tip = parts.map((p) => `${p.label} ${p.count}`).join('，')
-  return (
-    <div className="pl-3" title={tip || '还没有完成的事'}>
-      <div className="flex h-2.5 overflow-hidden rounded-full bg-neutral-100">
-        <div className="flex h-full" style={{ width: `${(total / max) * 100}%` }}>
-          {parts.map((p, i) => (
-            <div
-              key={p.id}
-              className="h-full border-r border-white last:border-r-0"
-              style={{ flex: p.count, backgroundColor: color, opacity: shades[i % shades.length] }}
-            />
-          ))}
-        </div>
-      </div>
-      <div className="mt-0.5 truncate text-[11px] text-neutral-500">
-        {total === 0 ? '还没有' : `完成 ${total}`}
-        {parts.length > 0 && (
-          <span className="text-neutral-400">
-            {' '}
-            ·{' '}
-            {parts
-              .slice(0, 2)
-              .map((p) => `${p.label} ${p.count}`)
-              .join('，')}
-          </span>
-        )}
+        {count}/{target}
       </div>
     </div>
   )

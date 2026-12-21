@@ -16,7 +16,10 @@ import {
 } from '../data/dates'
 import { useAllMonths, useDaysBetween, useInboxItems } from '../data/queries'
 import { useHabitStats } from '../data/useHabitStats'
+import { roleIcon } from '../data/habits'
+import type { ID } from '../data/types'
 import { useTaskContext } from '../data/useTaskContext'
+import { ROLE_COLORS } from '../data/colors'
 import { useLocalStorage } from '../useLocalStorage'
 import { ReviewBanner } from './ReviewPage'
 
@@ -31,6 +34,7 @@ export function Home() {
   const [anchor, setAnchor] = useState(today)
   const [diaryDate, setDiaryDate] = useState<string | null>(null)
   const [drawer, setDrawer] = useState(false)
+  const [roleFilter, setRoleFilter] = useState<ID | null>(null)
   const ctx = useTaskContext()
   const months = useAllMonths()
   const habitStats = useHabitStats()
@@ -56,6 +60,7 @@ export function Home() {
   const shift = (dir: -1 | 1) =>
     setAnchor(mode === 'week' ? addDays(anchor, dir * 7) : `${shiftYearMonth(yearMonthOf(anchor), dir)}-01`)
 
+  const roles = [...ctx.roleMap.values()].filter((r) => !r.deletedAt && !r.archived).sort((a, b) => a.order - b.order)
   const nothingYet = !ctx.nodes.some((n) => n.isTask || n.habitPerWeek)
 
   return (
@@ -141,7 +146,8 @@ export function Home() {
       </header>
 
       <div className="relative flex min-h-0 flex-1">
-        <Backlog ctx={ctx} monthIds={monthIds} yearMonth={ym} />
+        {/* 写日记时收起左栏，给时间线留地方 */}
+        {!diaryDate && <Backlog ctx={ctx} monthIds={monthIds} yearMonth={ym} roleFilter={roleFilter} />}
 
         <main className="min-w-0 flex-1 overflow-auto px-5 pb-10">
           <div className="pt-3">
@@ -154,7 +160,36 @@ export function Home() {
               </div>
             )}
           </div>
+          {/* 角色图例（右上角）：点一个只看这个角色，再点一次恢复 */}
+          <div className="flex min-w-[640px] flex-wrap items-center justify-end gap-1 pt-1 text-xs whitespace-nowrap">
+            {roles.map((r) => {
+              const on = roleFilter === r.id
+              const dim = roleFilter && !on
+              return (
+                <button
+                  key={r.id}
+                  onClick={() => setRoleFilter(on ? null : r.id)}
+                  title={on ? '显示全部角色' : `只看「${r.name}」`}
+                  aria-pressed={on}
+                  className={`flex items-center gap-1 rounded-full px-2 py-0.5 ${on ? 'bg-neutral-100' : 'hover:bg-neutral-50'} ${dim ? 'opacity-35' : ''}`}
+                  style={on ? { boxShadow: `inset 0 0 0 1.5px ${ROLE_COLORS[r.color].dot}` } : undefined}
+                >
+                  <span>{roleIcon(r)}</span>
+                  <span className="text-neutral-600">{r.name}</span>
+                </button>
+              )
+            })}
+            {roleFilter && (
+              <button
+                onClick={() => setRoleFilter(null)}
+                className="ml-1 text-neutral-400 underline hover:text-neutral-700"
+              >
+                全部
+              </button>
+            )}
+          </div>
           <Timeline
+            roleFilter={roleFilter}
             ctx={ctx}
             dates={dates}
             habitStats={habitStats}

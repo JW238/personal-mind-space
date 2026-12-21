@@ -1,5 +1,5 @@
 import { db } from '../data/db'
-import type { Day, ID } from '../data/types'
+import type { Day, HabitLog, ID } from '../data/types'
 import { newRecord, OpError, touch } from './base'
 
 export const MAX_FOCUS = 3
@@ -37,5 +37,36 @@ export async function toggleHabitDay(date: string, habitId: ID) {
     const ids = day.habitIds ?? []
     const next = ids.includes(habitId) ? ids.filter((x) => x !== habitId) : [...ids, habitId]
     await db.days.update(day.id, touch({ habitIds: next }))
+  })
+}
+
+/** 打卡并保存这次的选项和文字（再次保存会覆盖） */
+export async function saveHabitLog(date: string, habitId: ID, log: HabitLog) {
+  await db.transaction('rw', db.days, async () => {
+    const day = await getOrCreateDay(date)
+    const ids = day.habitIds ?? []
+    const clean: HabitLog = {}
+    if (log.tags?.length) clean.tags = log.tags
+    if (log.note?.trim()) clean.note = log.note.trim()
+    await db.days.update(
+      day.id,
+      touch({
+        habitIds: ids.includes(habitId) ? ids : [...ids, habitId],
+        habitLogs: { ...(day.habitLogs ?? {}), [habitId]: clean },
+      }),
+    )
+  })
+}
+
+/** 取消某天的打卡（连同记录） */
+export async function clearHabitDay(date: string, habitIds: ID[]) {
+  await db.transaction('rw', db.days, async () => {
+    const day = await getOrCreateDay(date)
+    const logs = { ...(day.habitLogs ?? {}) }
+    for (const id of habitIds) delete logs[id]
+    await db.days.update(
+      day.id,
+      touch({ habitIds: (day.habitIds ?? []).filter((x) => !habitIds.includes(x)), habitLogs: logs }),
+    )
   })
 }

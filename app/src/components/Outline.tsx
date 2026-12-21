@@ -19,9 +19,11 @@ import {
   toggleTask,
   toggleUrgent,
   toggleHabit,
+  setHabitOptions,
   setHabitPerWeek,
 } from '../ops/nodes'
 import type { HabitStat } from '../data/useHabitStats'
+import { habitOptionsOf } from '../data/habits'
 
 /**
  * 大纲编辑器。
@@ -51,6 +53,7 @@ export function Outline({
   const [selectedId, setSelectedId] = useState<ID | null>(null)
   const [editingId, setEditingId] = useState<ID | null>(null)
   const [dateId, setDateId] = useState<ID | null>(null)
+  const [optsId, setOptsId] = useState<ID | null>(null)
   const [message, setMessage] = useState('')
   const containerRef = useRef<HTMLDivElement>(null)
   const inputs = useRef(new Map<ID, HTMLInputElement>())
@@ -394,6 +397,9 @@ export function Outline({
                       <Pill title="每周多一次" onClick={() => run(() => setHabitPerWeek(id, node.habitPerWeek! + 1))}>
                         +
                       </Pill>
+                      <Pill title="打卡时可以选的选项，比如健身部位" onClick={() => setOptsId(id)}>
+                        选项
+                      </Pill>
                       <Pill title="取消习惯（H）" onClick={() => run(() => toggleHabit(id))}>
                         ×习惯
                       </Pill>
@@ -415,6 +421,25 @@ export function Outline({
               <div className="ml-auto flex shrink-0 items-center gap-2 text-xs text-neutral-400">
                 {node.status === 'migrated' && <span>→ 已带到下月</span>}
                 {node.status === 'dropped' && <span>已放下</span>}
+                {optsId === id && (
+                  <input
+                    autoFocus
+                    defaultValue={habitOptionsOf(node).join('、')}
+                    placeholder="用顿号或空格分开，比如：胸、背、腿"
+                    onKeyDown={(e) => {
+                      e.stopPropagation()
+                      if (e.nativeEvent.isComposing || e.keyCode === 229) return
+                      if (e.key === 'Enter') e.currentTarget.blur()
+                      if (e.key === 'Escape') setOptsId(null)
+                    }}
+                    onBlur={(e) => {
+                      const value = e.currentTarget.value
+                      setOptsId(null)
+                      run(() => setHabitOptions(id, value.split(/[、,，\s]+/)))
+                    }}
+                    className="w-56 rounded border border-neutral-300 px-1.5 py-0.5 text-xs text-neutral-700"
+                  />
+                )}
                 {dateId === id ? (
                   <input
                     type="date"
