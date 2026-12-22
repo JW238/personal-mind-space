@@ -71,7 +71,7 @@ Node      id, monthId, parentId, order, title, note,
           status(open|done|migrated|dropped), doneAt, due,
           carriedFrom（上月节点 id）
 WeekPlan  id, weekStart（周一）, rockIds[], otherIds[]
-Day       id, date, focusIds[]（≤3）, journal（TipTap JSON）
+Day       id, date, focusIds[]（≤3）, journal（TipTap JSON，原稿）, revision（同格式，优化版本）
 Settings  mission, preferences
 ```
 
@@ -133,6 +133,6 @@ Kanban（四象限替代）· Timeline/Gantt（日历 + 周计划替代）· 自
 
 完成 M3 之后就可以开始真实使用，边用边开发后续部分。
 
-**状态（2026-12-15）**：M0–M7 已完成。已部署到 https://jw238.github.io/personal-mind-space/ 。之后新增：习惯（每周 N 次）、进度条；改版为单界面（时间线 + 拖拽排期 + 大纲抽屉 + 日记面板）；时间线分任务 / 习惯两块，习惯打卡可记选项和文字（健身部位饼图），餐食和 coop 投递有专门的打卡方式与统计，角色改为 emoji 图标 + 筛选，统计移到大纲。尚未做：撤销。
+**状态（2026-12-15）**：M0–M7 已完成。已部署到 https://jw238.github.io/personal-mind-space/ 。之后新增：习惯（每周 N 次）、进度条；改版为单界面（时间线 + 拖拽排期 + 大纲抽屉 + 日记面板）；时间线分任务 / 习惯两块，习惯打卡可记选项和文字（健身部位饼图），餐食和 coop 投递有专门的打卡方式与统计，角色改为 emoji 图标 + 筛选，统计移到大纲；日记分左右两栏（原稿 / 优化版本）。尚未做：撤销。
 
 **开发方式**：主要由 Claude 编写，关键地方解释原因，代码以可读性优先。

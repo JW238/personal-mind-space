@@ -54,7 +54,7 @@ export function Home() {
   const monthIds = new Set(months.filter((m) => yms.has(m.yearMonth)).map((m) => m.id))
   // 左栏和大纲看哪个月：范围里有今天就是本月，否则看这段时间的中间那天
   const ym = dates.includes(today) ? yearMonthOf(today) : yearMonthOf(dates[Math.floor(dates.length / 2)])
-  const journalDates = new Set(days.filter((d) => d.journalText?.trim()).map((d) => d.date))
+  const journalDates = new Set(days.filter((d) => d.journalText?.trim() || d.revisionText?.trim()).map((d) => d.date))
   const isCurrent = dates.includes(today)
 
   const shift = (dir: -1 | 1) =>
@@ -201,8 +201,15 @@ export function Home() {
           />
         </main>
 
+        {/* key：换日期时整个面板重建。否则查询会先返回前一天的数据，编辑器装错内容，一打字就覆盖当天日记 */}
         {diaryDate && (
-          <DiaryPanel date={diaryDate} ctx={ctx} habitStats={habitStats} onClose={() => setDiaryDate(null)} />
+          <DiaryPanel
+            key={diaryDate}
+            date={diaryDate}
+            ctx={ctx}
+            habitStats={habitStats}
+            onClose={() => setDiaryDate(null)}
+          />
         )}
 
         {drawer && (

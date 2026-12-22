@@ -30,6 +30,14 @@ export async function saveJournal(date: string, journal: unknown, journalText: s
   })
 }
 
+/** 保存日记的优化版本（右栏），不影响原稿 */
+export async function saveRevision(date: string, revision: unknown, revisionText: string) {
+  await db.transaction('rw', db.days, async () => {
+    const day = await getOrCreateDay(date)
+    await db.days.update(day.id, touch({ revision, revisionText }))
+  })
+}
+
 /** 某天给某个习惯打勾 / 取消 */
 export async function toggleHabitDay(date: string, habitId: ID) {
   await db.transaction('rw', db.days, async () => {

@@ -75,6 +75,8 @@ export interface Day extends BaseRecord {
   habitLogs?: Record<ID, HabitLog> // 打卡时选的选项和写的话（按习惯 id）
   journal?: unknown // TipTap 编辑器的文档 JSON
   journalText?: string // 日记的纯文本版本，用于判断"写没写"、以后做搜索
+  revision?: unknown // 优化版本（右栏），格式同 journal
+  revisionText?: string // 优化版本的纯文本
 }
 
 /** 一次习惯打卡的记录 */

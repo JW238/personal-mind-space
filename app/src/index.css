@@ -19,7 +19,9 @@ body {
 /* ---------- 日记编辑器 ---------- */
 .journal .ProseMirror {
   outline: none;
+  flex: 1; /* 撑满整栏，点空白处也能开始写 */
   min-height: 16rem;
+  overflow-wrap: anywhere;
   font-size: 15px;
   line-height: 1.8;
 }

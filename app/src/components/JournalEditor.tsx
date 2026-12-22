@@ -6,7 +6,6 @@ import type { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { ROLE_COLORS } from '../data/colors'
 import type { RoleColor } from '../data/types'
-import { saveJournal } from '../ops/days'
 
 /** @ 提及时可选的任务 */
 export interface MentionItem {
@@ -19,14 +18,17 @@ export interface MentionItem {
 /**
  * 日记编辑器：自由长文 + 输入 @ 提到某件任务。
  * 停止输入 0.5 秒后自动保存；切换日期或离开页面时也会立即保存。
+ * 原稿和优化版本各用一个，存到哪里由 onSave 决定。
  */
 export function JournalEditor({
-  date,
+  label,
+  onSave,
   initialContent,
   mentionItems,
   placeholder = '今天过得怎么样？输入 @ 可以提到某件任务',
 }: {
-  date: string
+  label: string
+  onSave: (doc: unknown, text: string) => void
   initialContent: unknown
   mentionItems: MentionItem[]
   placeholder?: string
@@ -55,10 +57,11 @@ export function JournalEditor({
         },
       }),
     ],
+    editorProps: { attributes: { 'aria-label': label } },
     content: (initialContent as object) ?? '',
     onUpdate: ({ editor }) => {
       // 防抖：连续打字时不每个字都写数据库
-      pending.current = () => saveJournal(date, editor.getJSON(), editor.getText())
+      pending.current = () => onSave(editor.getJSON(), editor.getText())
       window.clearTimeout(timer.current)
       timer.current = window.setTimeout(flush, 500)
     },
@@ -79,7 +82,7 @@ export function JournalEditor({
     }
   }, [])
 
-  return <EditorContent editor={editor} className="journal" />
+  return <EditorContent editor={editor} className="journal flex flex-1 flex-col" />
 }
 
 // ---------- @ 提及的弹出列表 ----------
@@ -146,7 +149,9 @@ function renderSuggestionPopup() {
     const rect = props.clientRect?.()
     if (!renderer || !rect) return
     const el = renderer.element as HTMLElement
-    Object.assign(el.style, { position: 'fixed', zIndex: '50', top: `${rect.bottom + 6}px`, left: `${rect.left}px` })
+    // 靠近窗口右边时往左挪，避免弹出列表（宽 256px）被切掉
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - 264))
+    Object.assign(el.style, { position: 'fixed', zIndex: '50', top: `${rect.bottom + 6}px`, left: `${left}px` })
   }
 
   return {

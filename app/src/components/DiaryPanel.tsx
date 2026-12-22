@@ -4,11 +4,12 @@ import { useDay, useMonth } from '../data/queries'
 import type { HabitStat } from '../data/useHabitStats'
 import type { ID } from '../data/types'
 import { mentionItemsFor, type TaskContext } from '../data/useTaskContext'
+import { saveJournal, saveRevision } from '../ops/days'
 import { JournalEditor } from './JournalEditor'
 
 /**
  * 右侧日记面板：点时间线上的日期打开。
- * 左边的时间线和统计还看得见，可以边看边写。
+ * 中间一条竖线：左栏是原稿，右栏对照着写优化版本，两栏分开保存、各自滚动。
  */
 export function DiaryPanel({
   date,
@@ -37,8 +38,10 @@ export function DiaryPanel({
   const done = tasks.filter((t) => t.status === 'done').length
   const habitsDone = ctx.nodes.filter((h) => h.habitPerWeek && habitStats.get(h.id)?.checked.has(date))
 
+  const mentionItems = mentionItemsFor(ctx, month?.id)
+
   return (
-    <aside className="flex w-[420px] shrink-0 flex-col border-l border-neutral-200 bg-white">
+    <aside className="flex w-[clamp(640px,60vw,1000px)] shrink-0 flex-col border-l border-neutral-200 bg-white">
       <div className="flex items-start justify-between border-b border-neutral-100 px-5 py-4">
         <div>
           <h2 className="text-base font-semibold">
@@ -71,13 +74,28 @@ export function DiaryPanel({
           ×
         </button>
       </div>
-      <div className="flex-1 overflow-y-auto px-5 py-4">
-        <JournalEditor
-          key={date}
-          date={date}
-          initialContent={day?.journal}
-          mentionItems={mentionItemsFor(ctx, month?.id)}
-        />
+      <div className="grid min-h-0 flex-1 grid-cols-2 divide-x divide-neutral-200">
+        <section className="flex min-w-0 flex-col overflow-y-auto px-5 py-4">
+          <h3 className="mb-2 text-xs font-medium text-neutral-400">原稿</h3>
+          <JournalEditor
+            key={date}
+            label="原稿"
+            onSave={(doc, text) => saveJournal(date, doc, text)}
+            initialContent={day?.journal}
+            mentionItems={mentionItems}
+          />
+        </section>
+        <section className="flex min-w-0 flex-col overflow-y-auto px-5 py-4">
+          <h3 className="mb-2 text-xs font-medium text-neutral-400">优化版本</h3>
+          <JournalEditor
+            key={date}
+            label="优化版本"
+            onSave={(doc, text) => saveRevision(date, doc, text)}
+            initialContent={day?.revision}
+            mentionItems={mentionItems}
+            placeholder="对照左边的原稿，在这里重写一遍"
+          />
+        </section>
       </div>
     </aside>
   )
